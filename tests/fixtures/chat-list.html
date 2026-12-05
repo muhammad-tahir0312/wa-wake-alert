@@ -1,0 +1,73 @@
+<!--
+  Synthetic, hand-written imitation of WhatsApp Web's logged-in layout.
+  All names and texts are made up. Not copied from WhatsApp.
+  Rows are absolutely positioned with translateY like the real virtual list,
+  and their DOM order deliberately differs from their visual order.
+-->
+<div id="app">
+  <div id="side">
+    <div contenteditable="true" role="textbox" aria-label="Search input textbox" data-tab="3"></div>
+  </div>
+  <div id="pane-side">
+    <div role="grid" aria-label="Chat list">
+      <div role="listitem" style="transform: translateY(72px);" data-fixture="ops">
+        <div role="gridcell">
+          <span dir="auto" title="Ops Group">Ops Group</span>
+          <div>09:12</div>
+        </div>
+        <div>
+          <span title="Carol: deploy finished">Carol: deploy finished</span>
+        </div>
+      </div>
+      <div role="listitem" style="transform: translateY(0px);" data-fixture="alice">
+        <div role="gridcell">
+          <span dir="auto" title="Alice (Manager)">Alice (Manager)</span>
+          <div>10:41</div>
+        </div>
+        <div>
+          <span data-testid="last-msg-status"><span title="See you tomorrow">See you tomorrow</span></span>
+        </div>
+      </div>
+      <div role="listitem" style="transform: translateY(144px);" data-fixture="bob">
+        <div role="gridcell">
+          <span dir="auto" title="Bob (Calls only)">Bob (Calls only)</span>
+          <div>Yesterday</div>
+        </div>
+        <div>
+          <span title="Thanks!">Thanks!</span>
+          <span aria-label="1 unread message">1</span>
+        </div>
+      </div>
+      <div role="listitem" style="transform: translateY(216px);" data-fixture="target">
+        <div role="gridcell">
+          <span dir="auto" title="My 2nd phone">My 2nd phone</span>
+          <div>Monday</div>
+        </div>
+        <div>
+          <span title="test">test</span>
+        </div>
+      </div>
+      <div role="listitem" style="transform: translateY(288px);" data-fixture="target-lookalike">
+        <div role="gridcell">
+          <span dir="auto" title="My 2nd phone (old)">My 2nd phone (old)</span>
+          <div>Sunday</div>
+        </div>
+        <div>
+          <span title="hello">hello</span>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div id="main">
+    <header>
+      <div role="button"><span dir="auto" title="Ops Group">Ops Group</span></div>
+      <div>
+        <button aria-label="Voice call" type="button"><span data-icon="voice-call"></span></button>
+        <button aria-label="Video call" type="button"><span data-icon="video-call"></span></button>
+      </div>
+    </header>
+    <footer>
+      <div contenteditable="true" role="textbox" aria-label="Type a message" data-tab="10"></div>
+    </footer>
+  </div>
+</div>
