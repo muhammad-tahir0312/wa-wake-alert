@@ -1,0 +1,26 @@
+{
+  "name": "wa-wake-alert",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Unofficial browser extension that wakes you up via WhatsApp Web when chosen contacts message or call.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "lint": "eslint .",
+    "test": "vitest run",
+    "validate": "node scripts/validate-manifest.mjs",
+    "check": "npm run lint && npm run validate && npm test",
+    "package": "node scripts/validate-manifest.mjs && node scripts/package.mjs",
+    "icons": "node scripts/make-icons.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.16.0",
+    "globals": "^17.15.0",
+    "jsdom": "^31.0.1",
+    "vitest": "^5.1.2"
+  }
+}

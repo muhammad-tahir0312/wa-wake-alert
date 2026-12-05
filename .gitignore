@@ -1,0 +1,15 @@
+node_modules/
+dist/
+coverage/
+*.zip
+*.xpi
+*.crx
+*.pem
+*.key
+*.p12
+.env
+.env.*
+.DS_Store
+*.log
+.vscode/
+.idea/
