@@ -1,0 +1,191 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { createController, HEALTH_ALARM } from '../extension/lib/controller.js';
+import { createChromeMock, WA_SENDER, UI_SENDER } from './helpers/chrome-mock.js';
+
+const BASE = {
+  armed: true,
+  target: { name: 'My 2nd phone', action: 'both', messageText: 'Wake! {contact}' },
+  watched: [{ name: 'Alice (Manager)' }, { name: 'Ops Group', keywords: ['down'] }],
+  escalation: { attempts: 2, gapSeconds: 30, ringSeconds: 20 },
+  cooldownMinutes: 10,
+};
+
+function setup({ settings = BASE, tabs = [{ id: 7, windowId: 1, url: 'https://web.whatsapp.com/' }], responder } = {}) {
+  let t = new Date(2026, 0, 15, 3, 0).getTime();
+  const sent = [];
+  const chrome = createChromeMock({
+    tabs,
+    tabResponder: (tabId, msg) => {
+      sent.push({ tabId, msg });
+      if (responder) return responder(tabId, msg);
+      if (msg.type === 'wake:start') return { started: true };
+      if (msg.type === 'status:query') return { state: 'chats', hasChatList: true };
+      return { ok: true };
+    },
+  });
+  chrome._store().settings = settings;
+  const c = createController(chrome, { now: () => t });
+  return { c, chrome, sent, advance: (ms) => (t += ms) };
+}
+
+describe('controller', () => {
+  let env;
+  beforeEach(() => {
+    env = setup();
+  });
+
+  it('init normalises settings, creates the health alarm and sets the badge', async () => {
+    await env.c.init();
+    expect(env.chrome.alarms.create).toHaveBeenCalledWith(HEALTH_ALARM, expect.objectContaining({ periodInMinutes: 1 }));
+    expect(env.chrome.action.setBadgeText).toHaveBeenLastCalledWith({ text: 'ON' });
+    expect(env.chrome._store().settings.schemaVersion).toBe(2);
+  });
+
+  it('starts a wake-up in the reporting tab when a watched contact messages', async () => {
+    const r = await env.c.handleMessage({ type: 'wa:activity', chatName: 'alice (manager)', kind: 'message', preview: 'private text' }, WA_SENDER);
+    expect(r).toMatchObject({ ok: true, trigger: true });
+    const start = env.sent.find((s) => s.msg.type === 'wake:start');
+    expect(start.tabId).toBe(7);
+    expect(start.msg.config).toMatchObject({
+      target: 'My 2nd phone', action: 'both', messageText: 'Wake! Alice (Manager)', attempts: 2, gapMs: 30000, ringMs: 20000,
+    });
+    const store = env.chrome._store();
+    expect(store.runtime.wake).toMatchObject({ active: true, contact: 'Alice (Manager)', tabId: 7 });
+    expect(env.chrome.notifications.create).toHaveBeenCalled();
+    expect(env.chrome.action.setBadgeText).toHaveBeenLastCalledWith({ text: 'WAKE' });
+    // privacy: message text never stored
+    expect(JSON.stringify(store)).not.toContain('private text');
+  });
+
+  it('does not log activity for chats that are not watched', async () => {
+    await env.c.handleMessage({ type: 'wa:activity', chatName: 'Random Person', kind: 'message', preview: 'hi' }, WA_SENDER);
+    expect(env.chrome._store().log).toBeUndefined();
+    expect(env.sent).toEqual([]);
+  });
+
+  it('logs ignored events with a reason and applies the cooldown', async () => {
+    await env.c.handleMessage({ type: 'wa:activity', chatName: 'Ops Group', kind: 'message', preview: 'lunch' }, WA_SENDER);
+    expect(env.chrome._store().log.at(-1)).toMatchObject({ type: 'ignored', chat: 'Ops Group', detail: 'message: no-keyword' });
+    await env.c.handleMessage({ type: 'wa:activity', chatName: 'Alice (Manager)', kind: 'call' }, WA_SENDER);
+    await env.c.handleMessage({ type: 'wa:wakeProgress', phase: 'finished', detail: 'answered' }, WA_SENDER);
+    const again = await env.c.handleMessage({ type: 'wa:activity', chatName: 'Alice (Manager)', kind: 'call' }, WA_SENDER);
+    expect(again.reason).toBe('cooldown');
+    env.advance(11 * 60_000);
+    const later = await env.c.handleMessage({ type: 'wa:activity', chatName: 'Alice (Manager)', kind: 'call' }, WA_SENDER);
+    expect(later.trigger).toBe(true);
+  });
+
+  it('rejects wa: messages from non-WhatsApp senders and ui: messages from web pages', async () => {
+    expect(await env.c.handleMessage({ type: 'wa:activity', chatName: 'Alice (Manager)' }, UI_SENDER)).toMatchObject({ error: 'not-from-whatsapp' });
+    expect(await env.c.handleMessage({ type: 'ui:testWake' }, WA_SENDER)).toMatchObject({ error: 'not-from-extension-page' });
+    expect(await env.c.handleMessage({ type: 'ui:getState' }, { ...UI_SENDER, id: 'other' })).toMatchObject({ error: 'foreign-sender' });
+    expect(await env.c.handleMessage(null, UI_SENDER)).toMatchObject({ ok: false });
+    expect(await env.c.handleMessage({ type: 'nope' }, UI_SENDER)).toMatchObject({ error: 'unknown-message' });
+  });
+
+  it('Stop tells every WhatsApp tab to stop and clears the wake state', async () => {
+    await env.c.handleMessage({ type: 'ui:testWake' }, UI_SENDER);
+    expect(env.chrome._store().runtime.wake.active).toBe(true);
+    await env.c.handleMessage({ type: 'ui:stop' }, UI_SENDER);
+    expect(env.sent.some((s) => s.msg.type === 'wake:stop')).toBe(true);
+    expect(env.chrome._store().runtime.wake.active).toBe(false);
+  });
+
+  it('test wake-up does not set a cooldown', async () => {
+    await env.c.handleMessage({ type: 'ui:testWake' }, UI_SENDER);
+    expect(env.chrome._store().runtime.lastTriggered).toEqual({});
+    expect(env.chrome._store().log.at(-1)).toMatchObject({ type: 'test' });
+  });
+
+  it('reports an error when no WhatsApp tab is open', async () => {
+    env = setup({ tabs: [] });
+    const r = await env.c.handleMessage({ type: 'ui:testWake' }, UI_SENDER);
+    expect(r).toMatchObject({ ok: false });
+    expect(env.chrome._store().log.at(-1)).toMatchObject({ type: 'error', detail: 'no-whatsapp-tab' });
+  });
+
+  it('relays "answered" from a separate call window to the wake tab', async () => {
+    await env.c.handleMessage({ type: 'ui:testWake' }, UI_SENDER);
+    await env.c.handleMessage({ type: 'wa:callState', connected: true }, { ...WA_SENDER, tab: { id: 9, url: 'https://web.whatsapp.com/' } });
+    expect(env.sent.at(-1)).toEqual({ tabId: 7, msg: { type: 'wake:callState', connected: true } });
+  });
+
+  it('asks other WhatsApp windows to hang up if the wake tab could not', async () => {
+    env = setup({ tabs: [{ id: 7, url: 'https://web.whatsapp.com/' }, { id: 9, url: 'https://web.whatsapp.com/' }] });
+    await env.c.handleMessage({ type: 'ui:testWake' }, UI_SENDER);
+    await env.c.handleMessage({ type: 'wa:wakeProgress', phase: 'hangup-failed', detail: 'no-end-button' }, WA_SENDER);
+    expect(env.sent.filter((s) => s.msg.type === 'call:hangup').map((s) => s.tabId)).toEqual([9]);
+  });
+
+  it('stores seen chat names deduplicated and capped', async () => {
+    await env.c.handleMessage({ type: 'wa:seenChats', names: ['Alice (Manager)', 'alice (manager)', 'Ops Group', 42] }, WA_SENDER);
+    expect(env.chrome._store().seenChats).toEqual(['Alice (Manager)', 'Ops Group']);
+    const many = Array.from({ length: 200 }, (_, i) => `Chat ${i}`);
+    for (let i = 0; i < 4; i++) await env.c.handleMessage({ type: 'wa:seenChats', names: many.map((n) => n + '-' + i) }, WA_SENDER);
+    expect(env.chrome._store().seenChats.length).toBe(500);
+  });
+
+  it('setArmed toggles the badge and logs', async () => {
+    await env.c.handleMessage({ type: 'ui:setArmed', armed: false }, UI_SENDER);
+    expect(env.chrome.action.setBadgeText).toHaveBeenLastCalledWith({ text: 'OFF' });
+    expect(env.chrome._store().log.at(-1).type).toBe('disarmed');
+  });
+
+  it('getState returns problems and the log', async () => {
+    const s = await env.c.handleMessage({ type: 'ui:getState' }, UI_SENDER);
+    expect(s.problems).toEqual([]);
+    expect(s.tabOpen).toBe(true);
+  });
+});
+
+describe('health watchdog', () => {
+  it('notifies once when the tab is missing, then again only after 30 min', async () => {
+    const env = setup({ tabs: [] });
+    expect(await env.c.checkHealth()).toBe('no-tab');
+    expect(env.chrome.notifications.create).toHaveBeenCalledTimes(1);
+    env.advance(60_000);
+    await env.c.checkHealth();
+    expect(env.chrome.notifications.create).toHaveBeenCalledTimes(1);
+    env.advance(31 * 60_000);
+    await env.c.checkHealth();
+    expect(env.chrome.notifications.create).toHaveBeenCalledTimes(2);
+    expect(env.chrome.action.setBadgeText).toHaveBeenLastCalledWith({ text: '!' });
+  });
+  it('detects logged out (QR) and non-responding tabs', async () => {
+    let env = setup({ responder: () => ({ state: 'qr' }) });
+    expect(await env.c.checkHealth()).toBe('logged-out');
+    env = setup({ responder: () => undefined });
+    expect(await env.c.checkHealth()).toBe('no-response');
+  });
+  it('is ok when logged in and silent when disarmed', async () => {
+    let env = setup();
+    expect(await env.c.checkHealth()).toBe('ok');
+    expect(env.chrome.notifications.create).not.toHaveBeenCalled();
+    env = setup({ settings: { ...BASE, armed: false }, tabs: [] });
+    expect(await env.c.checkHealth()).toBe('disarmed');
+  });
+  it('clears a stale wake-up whose tab disappeared', async () => {
+    const env = setup();
+    await env.c.handleMessage({ type: 'ui:testWake' }, UI_SENDER);
+    env.advance(60 * 60_000);
+    await env.c.checkHealth();
+    expect(env.chrome._store().runtime.wake).toMatchObject({ active: false, lastOutcome: 'timed-out' });
+  });
+  it('works without chrome.notifications (Safari)', async () => {
+    const env = setup({ tabs: [] });
+    delete env.chrome.notifications;
+    await expect(env.c.checkHealth()).resolves.toBe('no-tab');
+  });
+});
+
+describe('background.js wiring', () => {
+  it('registers listeners synchronously', async () => {
+    const chrome = createChromeMock();
+    vi.stubGlobal('chrome', chrome);
+    await import('../extension/background.js');
+    expect(chrome.runtime.onMessage.addListener).toHaveBeenCalledTimes(1);
+    expect(chrome.alarms.onAlarm.addListener).toHaveBeenCalledTimes(1);
+    expect(chrome.runtime.onInstalled.addListener).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
+  });
+});
