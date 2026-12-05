@@ -1,0 +1,119 @@
+# Build report: WA Wake Alert 0.1.0
+
+## What was built
+
+A Manifest V3 extension in `extension/`, written in plain ES2022. It has no
+build step, no frameworks and no runtime dependencies.
+
+- **Content scripts** (`extension/content/`) are classic scripts that share
+  `globalThis.WAWA`.
+  - `selectors.js`: all WhatsApp DOM selectors, each with fallbacks
+    (aria-label, role, `data-icon`, `data-testid`, ids), a diagnostics
+    report, and update instructions.
+  - `detector.js`: a read-only chat-list parser. Rows are ordered by their
+    visual `translateY` position. It also detects unread counts, missed
+    calls (by icon or text), the incoming-call overlay, the QR or logged-in
+    state, and "call connected" (a duration timer). An unread-increase
+    tracker turns successive scans into events, after a baseline scan.
+  - `escalation.js`: a pure state machine (message, then call, ring, hang
+    up, gap, and so on; it stops on answer or Stop).
+  - `wake.js`: the runner. Timers use absolute deadlines. It watches for
+    answered or declined calls, and an `AbortController` makes Stop cancel
+    any action in progress.
+  - `actions.js`: searches for the target, opens the chat whose name matches
+    exactly, re-checks the header before every click, places the voice call
+    (with a "Call" menu fallback), sends the message, and hangs up. It never
+    clicks while an incoming call is shown.
+  - `alarm.js`: a Web Audio siren.
+  - `main.js`: a throttled `MutationObserver` plus messaging.
+- **Service worker**: `background.js` wires up `lib/controller.js`, which
+  handles trigger evaluation, the wake-up life cycle, the badge
+  (ON/OFF/WAKE/!), notifications (guarded for Safari, with a Firefox
+  fallback), the one-minute health watchdog through `chrome.alarms`, the
+  seen-chat list and the capped log. It checks every message's sender:
+  `wa:*` messages are accepted only from WhatsApp tabs, and `ui:*` messages
+  only from extension pages.
+- **Pure modules** (`extension/lib/`): settings defaults, validation,
+  migration (v1 to v2), import/export; rules (watch match, per-chat toggles,
+  keywords, active hours with midnight wrap, cooldown); the log, capped at
+  200.
+- **UI**: a popup (arm switch, status, Stop, Test wake-up with two-click
+  confirmation, recent events) and an options page (watched chats with
+  autocomplete from seen chats, per-chat toggles and keywords, target and
+  action, escalation, filters and alerts, log, export/import, selector
+  check). Both have labels, keyboard focus styles, dark mode and
+  reduced-motion support.
+- **Tooling**: ESLint 10 flat config with security rules, Vitest 5 with
+  jsdom, `scripts/validate-manifest.mjs` (manifest rules plus a scan for
+  forbidden patterns), `scripts/package.mjs` (a dependency-free zip writer
+  producing Chrome and Firefox zips), `scripts/make-icons.mjs`, and GitHub
+  Actions CI.
+- **Docs**: README, docs/TESTING.md, docs/SAFARI.md, QUESTIONS.md, and this
+  report.
+
+## Features: done and not done
+
+| Requirement | Status |
+|---|---|
+| Watched chats, autocomplete from seen chats plus free text, per-chat messages/calls toggles | Done |
+| Wake target and action: call / message (custom text) / both | Done |
+| Escalation: attempts 4, gap 60 s, ring 45 s; stops on answer or Stop | Done (answer detection unverified live) |
+| Arm/disarm in the popup and the badge | Done |
+| Notification plus alarm sound in the tab | Done (no notifications in Safari) |
+| Active-hours window | Done |
+| Keyword filter and cooldown | Done |
+| Health watchdog (tab closed, QR, not responding) | Done |
+| Event log (200, no message text) and Test wake-up | Done |
+| Export/import JSON | Done |
+| Chrome / Brave | Done (load unpacked) |
+| Firefox | Done via a generated package (`npm run package`); not run in a real Firefox |
+| Safari | Code compatible; **packaging blocked** (needs a Mac and Xcode) |
+
+## How to test
+
+- Automated: `npm ci && npm run lint && npm run validate && npm test`.
+- Manual: follow `docs/TESTING.md`, using two or three of your own accounts.
+
+### Results at the time of the final push
+
+- `npm run lint`: 0 problems.
+- `npm run validate`: Manifest OK.
+- `npm test`: **11 files, 105 tests passed**. They cover settings and
+  migration, rules, the log, the escalation machine, the runner (fake
+  timers), the detector and actions on synthetic fixtures, content-script
+  wiring, the controller with mocked `chrome.*`, the manifest and packaging,
+  and popup/options smoke tests including an untrusted-name XSS check.
+- `npm audit`: **found 0 vulnerabilities**. No deprecated packages are in
+  the lockfile.
+
+### Dev dependencies (latest majors, checked with `npm view`)
+
+vitest 5.1.2, jsdom 31.0.1, eslint 10.16.0, @eslint/js 10.0.1, globals
+17.15.0. CI uses actions/checkout@v7, actions/setup-node@v7 and Node `lts/*`.
+
+## Blockers and what was not done
+
+1. **Safari packaging**: `xcrun safari-web-extension-converter` needs macOS
+   and Xcode. Exact steps are in docs/SAFARI.md.
+2. **No live testing on WhatsApp Web**, by design: the live tab must not be
+   touched. The selectors, whether the call UI is inline or in a popup
+   window, and answered-call detection are **unverified on the real site**.
+   The first real run (docs/TESTING.md, steps 0 and 2) is the critical check.
+3. Firefox wasn't run; only the package and manifest transform are tested.
+4. Not signed or published to any store.
+
+## Security self-review
+
+| Check | Result |
+|---|---|
+| Permissions | `storage`, `alarms`, `notifications` only. No `tabs`, `scripting`, `activeTab`, `offscreen` or `<all_urls>`. Each is justified in the README. Enforced by the validator and a test. |
+| Host permissions | Only `https://web.whatsapp.com/*`. Content scripts match only that. |
+| CSP | `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`. No inline scripts or handlers (validator checks). |
+| Network | None. `git grep` finds no `fetch`, XHR, WebSocket or sendBeacon in `extension/`; ESLint `no-restricted-globals` and the validator scan enforce this. No remote URLs or CDN assets. |
+| eval / remote code | None. ESLint `no-eval`, `no-implied-eval` and `no-new-func`; the CSP forbids it as well. |
+| innerHTML with untrusted data | None in `extension/` (ESLint `no-restricted-properties` plus the validator). All chat names are rendered with `textContent`, with a test using an `<img onerror>` name. `innerHTML` appears only in tests, loading local hand-written fixtures. |
+| Exposure to web pages | No `web_accessible_resources`, no `externally_connectable`. Content code runs in the isolated world. The service worker rejects messages from other extensions and checks the sender type. |
+| Data minimisation | `storage.local` only, never `sync`. The log stores only chat, type, detail code and time; message previews are used transiently for keywords and never stored (tested). Unwatched chats aren't logged. Seen names are capped at 500 and can be cleared. |
+| Acting safety | Only the wake target is opened, called or messaged. An exact single name match is required, the header is re-checked before each click, the extension aborts on mismatch, never clicks during an incoming call, and Stop aborts in-flight actions (all tested). |
+| Personal data in repo | `git grep` finds no phone numbers, emails or real names. Placeholders such as "Alice (Manager)" and "My 2nd phone" are used throughout. The commit author uses the GitHub noreply address. |
+| Dependencies | Dev-only, latest majors, `npm audit` reports 0 vulnerabilities, `package-lock.json` committed. CI has `permissions: contents: read` and `persist-credentials: false`. |
