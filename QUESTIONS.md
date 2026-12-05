@@ -66,3 +66,18 @@ like.
 7. **Should a watched contact's call also trigger when you answer it on
    another device?** Currently an incoming call triggers as soon as the
    ringing overlay appears (if "calls" is ticked for that chat).
+
+## Questions from the independent review
+
+8. **Should disarming also stop a wake-up that is already running?** Today
+   only **Stop** ends it; switching to Disarmed only prevents new ones.
+9. **Should a declined call stop the escalation?** Declining on your phone
+   proves you're awake, but the extension treats it as "not answered" and
+   keeps calling until the attempts run out or you press Stop.
+10. **Is your wake target's name unique?** If any group or chat has exactly
+    the same name, every wake-up aborts as ambiguous, and that includes a
+    group a stranger adds you to. A distinctive name such as "Wake target
+    2nd phone" avoids this.
+11. **Run the smoke test in CI?** GitHub's Ubuntu runners include Chrome, so
+    `npm run smoke` would actually run there. It is left out of CI until one
+    run has been seen to pass.

@@ -138,3 +138,64 @@ vitest 5.1.2, jsdom 31.0.1, eslint 10.16.0, @eslint/js 10.0.1, globals
 | Acting safety | Only the wake target is opened, called or messaged. An exact single name match is required, the header is re-checked before each click, the extension aborts on mismatch, never clicks during an incoming call, and Stop aborts in-flight actions (all tested). |
 | Personal data in repo | `git grep` finds no phone numbers, emails or real names. Placeholders such as "Alice (Manager)" and "My 2nd phone" are used throughout. The commit author uses the GitHub noreply address. |
 | Dependencies | Dev-only, latest majors, `npm audit` reports 0 vulnerabilities, `package-lock.json` committed. CI has `permissions: contents: read` and `persist-credentials: false`. |
+
+## Independent review (second engineer)
+
+**Checked:** every file in `extension/`, the docs' claims against the code,
+permissions and CSP, message passing and sender checks, storage contents,
+JSON import, target selection, loop and runaway behaviour, incoming-call
+safety, the escalation machine and runner timers, service-worker state
+(all wake state is in `storage.local`, not memory), the watchdog, active
+hours across midnight, cooldown, Safari/Firefox guards, dependencies and CI.
+
+**Confirmed fine:** permissions are minimal (`storage`, `alarms`,
+`notifications`, one host); the CSP is strict; no network, `eval`,
+`innerHTML` or remote code; only this extension's pages and WhatsApp tabs
+can send `ui:*` / `wa:*` messages (no `externally_connectable`, no
+web-accessible resources); no message text is stored; import is validated
+and never arms; name matching is exact (no prefix match) and ambiguous
+results abort; the target chat never triggers itself.
+
+**Real browser smoke test (new, `npm run smoke`):** headless Chromium
+157 (snap), throwaway profile, extension loaded with puppeteer-core 26
+(no browser download). All 23 checks pass: no install warnings, manifest
+errors or runtime errors in `chrome://extensions`; the service worker starts,
+the badge reads `OFF` (and `!` when armed with no WhatsApp tab), the
+watchdog alarm exists, and the granted permissions are exactly the three
+above. The popup and options pages raise no console errors or CSP violations.
+Adding a watched chat, setting the target and action and reloading keeps the
+settings; values are clamped, an imported `<img onerror>` name is shown as
+text, and Test wake-up refuses cleanly with no WhatsApp tab. No website is
+opened. The content scripts were not run in a browser, because that needs
+the real WhatsApp host; jsdom tests still cover them.
+
+**Fixed:**
+
+| Severity | Issue | Where |
+|---|---|---|
+| High | `placeVoiceCall` fell back to a page-wide search for the voice-call / Call-menu button, so it could click a call button that belongs to another chat. Now it only looks inside the verified target header. | `extension/content/actions.js` (placeVoiceCall) |
+| Medium | `hangUp` relied only on the incoming-call container selector. If that missed on the live page, the incoming call's Decline button (often the same `call-end` icon) could be clicked. It now also refuses when any Accept control is present. | `extension/content/actions.js` (hangUp) |
+| Medium | The watchdog's stale-wake timeout ignored the up-to-90 s incoming-call wait per attempt, so it could mark a running wake-up finished while the tab kept calling, which hid the popup's Stop button. It now asks the tab first, uses a generous bound, and sends `wake:stop` to a real runaway. | `extension/lib/controller.js` (checkHealth) |
+| Low/Medium | Row position was the index among rendered rows, so scrolling the virtual list could make a never-seen unread chat far down count as a new message. The position now comes from the translateY offset. | `extension/content/detector.js` (readRows) |
+| Low | A badge API failure could make an already-started wake-up report an error. Badge updates are now best effort. | `extension/lib/controller.js` (updateBadge) |
+| Doc | Safari 17+ moved "Allow unsigned extensions" to Settings > Developer. | `docs/SAFARI.md` |
+
+**Left (design-level or needs the live site):** see the new questions at
+the end of QUESTIONS.md. In short:
+- Disarming doesn't stop a wake-up that is already running.
+- A declined call counts as "not answered", so calling carries on.
+- `openChat` skips the ambiguity check when a chat with the target's name
+  is already open.
+- A group with exactly the target's name makes every wake-up abort.
+- Two events in one scan both reach `startWake`; the second is refused
+  harmlessly and logged as an error.
+- All selectors and "answered" detection are still unverified live.
+- Safari remains unbuilt.
+
+**Dependencies:** `npm outdated` is clean, `npm audit` finds 0
+vulnerabilities, and nothing is deprecated. eslint 10.16.0, @eslint/js
+10.0.1, globals 17.15.0, jsdom 31.0.1, vitest 5.1.2 and the new
+puppeteer-core 26.0.0 are all the latest. CI uses actions/checkout@v7 and
+actions/setup-node@v7 (the current majors) with `contents: read` and
+`persist-credentials: false`. The smoke test is not in CI, because GitHub
+runners ship Chrome and that run hasn't been verified yet.

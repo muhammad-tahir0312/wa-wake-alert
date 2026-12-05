@@ -38,8 +38,11 @@ plays audio from the content script instead of `offscreen`, and guards
 5. Choose **Product > Run** (Cmd+R). A small app window opens. You can leave
    it open or close it.
 6. In Safari: **Settings > Advanced**, then tick **Show features for web
-   developers**. Then use **Develop > Allow Unsigned Extensions** (you must
-   repeat this after every Safari restart for locally signed builds).
+   developers**. Then allow unsigned extensions: on Safari 17 and newer
+   this is the **Allow unsigned extensions** checkbox in **Settings >
+   Developer**; on older Safari it is **Develop > Allow Unsigned
+   Extensions**. You must repeat this after every Safari restart for
+   locally signed builds.
 7. **Safari > Settings > Extensions**: enable **WA Wake Alert**. Under
    website access, set `web.whatsapp.com` to **Allow** (Always Allow).
 8. Open <https://web.whatsapp.com>, log in, click once inside the page, then
@@ -60,4 +63,6 @@ copied `Resources` folder in the Xcode project), then press Cmd+R.
   in its own window, not minimised.
 - **Calling from WhatsApp Web** may not be offered in Safari at all. In that
   case use the **Send a message** action.
-- Module service workers (`"type": "module"`) need Safari 16.4 or newer.
+- Module service workers (`"type": "module"`) need a recent Safari; this
+  is unverified, so check the Safari console for a background-page error
+  first if nothing works.

@@ -14,10 +14,11 @@ generated from the same code. The code is written to be Safari-compatible,
 but Safari needs a Mac to wrap it in an app (see
 [docs/SAFARI.md](docs/SAFARI.md)).
 
-> **Status: version 0.1.0, not yet tried in a real browser or on the live
-> WhatsApp Web site.** The logic is covered by automated tests against
-> synthetic HTML only. Run [docs/TESTING.md](docs/TESTING.md) before you rely
-> on it.
+> **Status: version 0.1.0, never tried on the live WhatsApp Web site.** The
+> extension loads in Chromium (popup, options page and service worker are
+> checked headless by `npm run smoke`), and the WhatsApp logic is covered by
+> automated tests against synthetic HTML only. Run
+> [docs/TESTING.md](docs/TESTING.md) before you rely on it.
 
 ## Features
 
@@ -201,6 +202,8 @@ npm ci              # dev tooling only; the extension has no runtime dependencie
 npm run lint        # eslint (flat config, security rules)
 npm test            # vitest + jsdom: logic, DOM fixtures, mocked chrome.* APIs
 npm run validate    # manifest + forbidden-pattern checks
+npm run smoke       # headless Chromium: loads the extension, checks the popup,
+                    # options page and service worker (skips without a browser)
 npm run package     # dist/*-chrome.zip and dist/*-firefox.zip
 npm run icons       # regenerate icons (Node built-ins only)
 ```
