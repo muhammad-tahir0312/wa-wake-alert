@@ -20,6 +20,21 @@ but Safari needs a Mac to wrap it in an app (see
 > answered calls hasn't been seen live yet. Run
 > [docs/TESTING.md](docs/TESTING.md) once before relying on it.
 
+## About
+
+WA Wake Alert is a hobby project by **Muhammad Tahir**, an AI automation
+engineer ([@muhammad-tahir0312](https://github.com/muhammad-tahir0312)).
+
+I built it to solve a problem of my own. Some nights I'm waiting for an
+important message from work on WhatsApp Web, but I need to sleep, and a quiet
+laptop notification won't wake me. So I made the browser do the waiting.
+When someone I care about messages or calls, the extension calls my other
+phone until I pick up.
+
+It's free and open source, so if you have the same problem, I hope it helps
+you too. Suggestions and contributions are welcome (see
+[Contributing](#contributing)).
+
 ## Screenshots
 
 All names are placeholders. Every page has a light and a dark theme that
@@ -274,6 +289,28 @@ Layout:
   toast, empty state). `ui/icons.js` holds a small hand-drawn SVG icon set
   built with DOM APIs, and `ui/dom.js` the shared helpers and components.
 
+## Contributing
+
+Issues and pull requests are welcome.
+
+- **WhatsApp changed its page and something broke?** Run the Selector check in
+  Settings > Diagnostics. Open an issue with the result (it contains no
+  personal data) or update `extension/content/selectors.js` (see
+  [Updating selectors](#updating-selectors)).
+- **Before opening a pull request**, run `npm run check` (lint, manifest
+  validation, tests) and, if you changed the UI, `npm run smoke` and
+  `npm run screenshots`.
+- **Keep it private and local**: no network requests, no new permissions
+  without a clear reason, and no real names or numbers in tests, fixtures or
+  screenshots.
+
+All changes are recorded in [CHANGELOG.md](CHANGELOG.md).
+
+## Author
+
+Developed by **Muhammad Tahir**, AI automation engineer:
+[github.com/muhammad-tahir0312](https://github.com/muhammad-tahir0312).
+
 ## License
 
-MIT, see [LICENSE](LICENSE).
+MIT © 2026 Muhammad Tahir. See [LICENSE](LICENSE).

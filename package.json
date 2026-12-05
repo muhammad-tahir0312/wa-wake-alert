@@ -4,6 +4,7 @@
   "private": true,
   "description": "Unofficial browser extension that wakes you up via WhatsApp Web when chosen contacts message or call.",
   "license": "MIT",
+  "author": "Muhammad Tahir (https://github.com/muhammad-tahir0312)",
   "type": "module",
   "scripts": {
     "lint": "eslint .",
