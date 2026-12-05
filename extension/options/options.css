@@ -139,8 +139,14 @@ ul.selector-list {
 .selector-list .sel-key { font-weight: 600; font-size: var(--text-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .selector-list .sel-value { text-align: right; font-family: var(--font-mono); font-size: var(--text-xs); color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .selector-list .found .icon { color: var(--ok); }
-.selector-list .missing .icon { color: var(--text-subtle); }
-.selector-list .missing .sel-key { color: var(--text-muted); font-weight: 500; }
+.selector-list .missing .icon { color: var(--danger); }
+.selector-list .waiting .icon { color: var(--text-subtle); }
+.selector-list .waiting .sel-key { color: var(--text-muted); font-weight: 500; }
+.selector-list .waiting .sel-value { font-family: inherit; font-style: italic; }
+.selector-list li.sel-group {
+  grid-column: 1 / -1; display: block; padding: var(--space-3) 0 var(--space-1);
+  font-size: var(--text-xs); font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted);
+}
 
 /* Backup */
 .backup-actions { gap: var(--space-2); }

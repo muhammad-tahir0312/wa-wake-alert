@@ -578,6 +578,31 @@ $('import-file').addEventListener('change', async (e) => {
 });
 $('import-text').addEventListener('click', () => doImport($('json').value));
 
+// Selector report: which "not found" results are expected right now.
+const CORE_SELECTORS = ['chatList', 'chatRow', 'rowTitle', 'rowTime', 'searchBox'];
+const SITUATIONAL = {
+  qrCode: 'when logged out',
+  loading: 'while WhatsApp starts',
+  rowUnread: 'when a chat has unread messages',
+  rowMissedCallIcon: 'after a missed call',
+  rowPreview: 'in some chat rows',
+  incomingCall: 'while someone is calling',
+  incomingCallAccept: 'while someone is calling',
+  incomingCallerName: 'while someone is calling',
+  searchClear: 'when the search box has text',
+  messageResultMarker: 'in search results',
+  openChatHeader: 'when a chat is open',
+  openChatTitle: 'when a chat is open',
+  composer: 'when a chat is open',
+  voiceCallButton: 'when a chat is open',
+  sendButton: 'when a message is typed',
+  callMenuButton: 'in some WhatsApp layouts',
+  callMenuVoiceItem: 'in some WhatsApp layouts',
+  endCallButton: 'during a call',
+  callTimer: 'during a call',
+  callContainer: 'during a call',
+};
+
 $('selectors').addEventListener('click', async () => {
   const ul = $('selector-report');
   const btn = $('selectors');
@@ -593,21 +618,33 @@ $('selectors').addEventListener('click', async () => {
     summary.append(icon('x-circle'), (res && res.error) || 'The check failed.');
     return;
   }
-  const entries = Object.entries(res.report);
-  const found = entries.filter(([, sel]) => sel).length;
-  summary.className = 'selector-summary ' + (found ? 'ok-text' : 'warn-text');
-  summary.append(icon(found ? 'check-circle' : 'alert'), `${found} of ${entries.length} found in your WhatsApp tab`);
-  // Found first, then missing, each in the original order.
-  for (const [key, sel] of [...entries.filter(([, s]) => s), ...entries.filter(([, s]) => !s)]) {
-    ul.append(
-      h('li', { class: sel ? 'found' : 'missing' }, [
-        icon(sel ? 'check-circle' : 'x-circle', 'icon-sm'),
-        h('span', { class: 'sel-key', text: key }),
-        h('span', { class: 'sr-only', text: sel ? ': found' : ': not found' }),
-        h('span', { class: 'sel-value', text: sel || 'not found', attrs: sel ? { title: sel } : {} }),
-      ]),
-    );
-  }
+  const report = res.report;
+  const missingCore = CORE_SELECTORS.filter((k) => k in report && !report[k]);
+  summary.className = 'selector-summary ' + (missingCore.length ? 'warn-text' : 'ok-text');
+  summary.append(
+    icon(missingCore.length ? 'alert' : 'check-circle'),
+    missingCore.length
+      ? `${plural(missingCore.length, 'essential part')} not found: ${missingCore.join(', ')}. Reload the WhatsApp tab; if it persists, the selectors need updating.`
+      : 'All essential parts found. The extension can read your chats and act.',
+  );
+  const row = (key) => {
+    const sel = report[key];
+    const why = SITUATIONAL[key];
+    const state = sel ? 'found' : why ? 'waiting' : 'missing';
+    return h('li', { class: state }, [
+      icon(sel ? 'check-circle' : why ? 'clock' : 'x-circle', 'icon-sm'),
+      h('span', { class: 'sel-key', text: key }),
+      h('span', { class: 'sr-only', text: sel ? ': found' : why ? ': not on screen now' : ': not found' }),
+      h('span', { class: 'sel-value', text: sel || (why ? 'appears ' + why : 'not found'), attrs: { title: sel || why || '' } }),
+    ]);
+  };
+  const keys = Object.keys(report);
+  const core = keys.filter((k) => !SITUATIONAL[k]);
+  const situational = keys.filter((k) => SITUATIONAL[k]);
+  ul.append(h('li', { class: 'sel-group', text: 'Needed now' }));
+  for (const k of core) ul.append(row(k));
+  ul.append(h('li', { class: 'sel-group', text: 'Only on certain screens (not found is normal)' }));
+  for (const k of [...situational.filter((k) => report[k]), ...situational.filter((k) => !report[k])]) ul.append(row(k));
 });
 
 // ---- Side navigation: highlight the section in view ------------------------------
