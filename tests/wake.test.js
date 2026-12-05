@@ -43,7 +43,7 @@ describe('wake runner', () => {
     expect(runner.start(config)).toBe(true);
     expect(runner.start(config)).toBe(false); // already running
     await vi.advanceTimersByTimeAsync(0);
-    expect(acts.sendMessage).toHaveBeenCalledWith('My 2nd phone', 'WAKE');
+    expect(acts.sendMessage).toHaveBeenCalledWith('My 2nd phone', 'WAKE', expect.anything());
     expect(acts.placeVoiceCall).toHaveBeenCalledTimes(1);
     await vi.advanceTimersByTimeAsync(44_000);
     expect(acts.hangUp).not.toHaveBeenCalled();
@@ -104,10 +104,15 @@ describe('wake runner', () => {
     acts.placeVoiceCall.mockImplementationOnce(() => new Promise((r) => (resolve = r)));
     runner.start({ ...config, action: 'call' });
     await vi.advanceTimersByTimeAsync(0);
+    const signal = acts.placeVoiceCall.mock.calls[0][1];
+    expect(signal.aborted).toBe(false);
     runner.stop();
+    expect(signal.aborted).toBe(true);
+    const hangUpsBefore = acts.hangUp.mock.calls.length;
     resolve({ localUi: true });
     await vi.advanceTimersByTimeAsync(100_000);
     expect(runner.state.phase).toBe('done');
     expect(acts.placeVoiceCall).toHaveBeenCalledTimes(1);
+    expect(acts.hangUp.mock.calls.length).toBe(hangUpsBefore + 1); // hangs up the raced call
   });
 });

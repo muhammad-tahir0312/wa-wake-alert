@@ -128,6 +128,28 @@ describe('actions', () => {
     expect(actions.hangUp()).toEqual({ ok: false, code: 'incoming-call-present' });
     expect(clicked).toBe(false);
   });
+  it('waits for an incoming call to end before calling out', async () => {
+    const sim = simulateWhatsApp();
+    actions.TIMEOUTS.incomingClear = 300;
+    document.body.insertAdjacentHTML('beforeend', fixture('incoming-call.html'));
+    await expect(actions.placeVoiceCall('My 2nd phone')).rejects.toMatchObject({ code: 'incoming-call-active' });
+    expect(sim.calls).toEqual([]);
+    actions.TIMEOUTS.incomingClear = 2000;
+    const p = actions.placeVoiceCall('My 2nd phone');
+    setTimeout(() => document.querySelector('[aria-label="Incoming voice call"]').remove(), 100);
+    await p;
+    expect(sim.calls).toEqual(['My 2nd phone']);
+  });
+
+  it('does not click call once aborted', async () => {
+    const sim = simulateWhatsApp();
+    const ctrl = new AbortController();
+    const p = actions.placeVoiceCall('My 2nd phone', ctrl.signal);
+    ctrl.abort();
+    await expect(p).rejects.toMatchObject({ code: 'aborted' });
+    expect(sim.calls).toEqual([]);
+  });
+
   it('uses the Call menu when there is no direct voice button', async () => {
     const sim = simulateWhatsApp();
     const voice = document.querySelector('[aria-label="Voice call"]');

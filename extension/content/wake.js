@@ -21,6 +21,7 @@
     let watch = null;
     let busy = false;
     let lastLocalUi = false;
+    let abort = null;
 
     function clearTimers() {
       for (const t of timers.values()) clearTimeout(t);
@@ -70,7 +71,7 @@
         case 'sendMessage': {
           busy = true;
           try {
-            await actions.sendMessage(cfg.target, cfg.messageText);
+            await actions.sendMessage(cfg.target, cfg.messageText, abort && abort.signal);
             report({ phase: 'message-sent' });
             if (!stale()) dispatch({ type: 'MESSAGE_DONE', ok: true });
           } catch (e) {
@@ -85,9 +86,10 @@
           busy = true;
           report({ phase: 'calling', attempt: effect.attempt });
           try {
-            const res = await actions.placeVoiceCall(cfg.target);
+            const res = await actions.placeVoiceCall(cfg.target, abort && abort.signal);
             lastLocalUi = res.localUi;
             if (!stale()) dispatch({ type: 'CALL_PLACED' });
+            else if (state.outcome === 'stopped') actions.hangUp(); // Stop raced the click
           } catch (e) {
             report({ phase: 'error', attempt: effect.attempt, detail: e.code || 'call-failed' });
             if (!stale()) dispatch({ type: 'CALL_FAILED' });
@@ -114,11 +116,17 @@
       const res = NS.escalation.reduce(state, event);
       state = res.state;
       // A new run invalidates results of async actions from an older run.
-      if (event.type === 'START' && res.effects.length) generation++;
+      if (event.type === 'START' && res.effects.length) {
+        generation++;
+        abort = typeof AbortController === 'function' ? new AbortController() : null;
+      }
       const gen = generation;
       for (const eff of res.effects) run(eff, gen);
       // Once finished, late async results (e.g. a slow placeCall) are ignored.
-      if (prev.phase !== 'done' && state.phase === 'done') generation++;
+      if (prev.phase !== 'done' && state.phase === 'done') {
+        generation++;
+        if (abort) abort.abort();
+      }
       return state;
     }
 

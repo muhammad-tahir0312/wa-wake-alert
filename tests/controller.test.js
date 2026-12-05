@@ -171,6 +171,13 @@ describe('health watchdog', () => {
     await env.c.checkHealth();
     expect(env.chrome._store().runtime.wake).toMatchObject({ active: false, lastOutcome: 'timed-out' });
   });
+  it('retries notifications with basic options (Firefox)', async () => {
+    const env = setup({ tabs: [] });
+    env.chrome.notifications.create.mockRejectedValueOnce(new Error('unsupported property'));
+    await env.c.checkHealth();
+    expect(env.chrome.notifications.create).toHaveBeenCalledTimes(2);
+    expect(env.chrome.notifications.create.mock.calls[1][1]).not.toHaveProperty('requireInteraction');
+  });
   it('works without chrome.notifications (Safari)', async () => {
     const env = setup({ tabs: [] });
     delete env.chrome.notifications;

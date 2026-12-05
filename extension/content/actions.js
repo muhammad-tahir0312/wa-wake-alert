@@ -14,7 +14,7 @@
   const NS = (globalThis.WAWA = globalThis.WAWA || {});
   const { q, qa } = NS.selectors;
 
-  const TIMEOUTS = { search: 6000, openChat: 6000, button: 4000, callUi: 8000 };
+  const TIMEOUTS = { search: 6000, openChat: 6000, button: 4000, callUi: 8000, incomingClear: 90000 };
 
   class ActionError extends Error {
     constructor(code, message) {
@@ -124,43 +124,51 @@
     }
   }
 
-  function assertTargetOpen(name) {
+  function assertTargetOpen(name, signal) {
+    if (signal && signal.aborted) throw new ActionError('aborted', 'Stopped');
     if (!isTargetOpen(name)) throw new ActionError('wrong-chat', 'Open chat is not the wake target; aborting');
   }
 
   /** Send `text` to the target chat. Resolves true or throws ActionError. */
-  async function sendMessage(name, text) {
+  async function sendMessage(name, text, signal) {
     await openChat(name);
-    assertTargetOpen(name);
+    assertTargetOpen(name, signal);
     const composer = await NS.waitFor(() => q('composer'), TIMEOUTS.button, 'message box').catch(() => null);
     if (!composer) throw new ActionError('no-composer', 'Message box not found');
     setText(composer, text);
     const send = await NS.waitFor(() => q('sendButton'), TIMEOUTS.button, 'send button').catch(() => null);
     if (!send) throw new ActionError('no-send-button', 'Send button not found');
-    assertTargetOpen(name);
+    assertTargetOpen(name, signal);
     click(send);
     return true;
   }
 
   /**
-   * Start a voice call to the target. Resolves { localUi } where localUi is
+   * Start a voice call to the target. `signal` (an AbortSignal) is checked
+   * right before every click, so Stop cancels an attempt in progress. Resolves { localUi } where localUi is
    * true if the call UI appeared in this tab (it may open in a separate
    * window instead). Throws ActionError if the call button cannot be found.
    */
-  async function placeVoiceCall(name) {
+  async function placeVoiceCall(name, signal) {
+    // Starting a call while someone (e.g. the watched contact) is calling in
+    // could implicitly decline their call. Wait for the incoming call to end.
+    if (NS.detector.readIncomingCall()) {
+      const cleared = await NS.waitFor(() => !NS.detector.readIncomingCall(), TIMEOUTS.incomingClear, 'incoming call to end').catch(() => false);
+      if (!cleared) throw new ActionError('incoming-call-active', 'An incoming call is still ringing; not placing a call over it');
+    }
     await openChat(name);
-    assertTargetOpen(name);
+    assertTargetOpen(name, signal);
     const header = q('openChatHeader');
     let btn = q('voiceCallButton', header) || q('voiceCallButton');
     if (!btn) {
       const menu = q('callMenuButton', header) || q('callMenuButton');
       if (!menu) throw new ActionError('no-call-button', 'Voice call button not found (calling may be unavailable in this browser)');
-      assertTargetOpen(name);
+      assertTargetOpen(name, signal);
       click(menu);
       btn = await NS.waitFor(() => q('callMenuVoiceItem'), TIMEOUTS.button, 'voice call menu item').catch(() => null);
       if (!btn) throw new ActionError('no-call-button', 'Voice call menu item not found');
     }
-    assertTargetOpen(name);
+    assertTargetOpen(name, signal);
     click(btn);
     const ui = await NS.waitFor(() => q('endCallButton'), TIMEOUTS.callUi, 'call UI').catch(() => null);
     return { localUi: Boolean(ui) };

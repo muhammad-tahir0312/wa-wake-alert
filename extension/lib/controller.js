@@ -97,18 +97,18 @@ export function createController(api, opts = {}) {
   // ---- Notifications (absent in Safari: guarded) -------------------------
   async function notify(id, title, message) {
     if (!api.notifications || !api.notifications.create) return false;
+    const basic = { type: 'basic', iconUrl: api.runtime.getURL('icons/icon-128.png'), title, message };
     try {
-      await api.notifications.create(id, {
-        type: 'basic',
-        iconUrl: api.runtime.getURL('icons/icon-128.png'),
-        title,
-        message,
-        priority: 2,
-        requireInteraction: id.startsWith('wake'),
-      });
+      await api.notifications.create(id, { ...basic, priority: 2, requireInteraction: id.startsWith('wake') });
       return true;
     } catch {
-      return false;
+      // Firefox rejects options it does not support: retry with the basics.
+      try {
+        await api.notifications.create(id, basic);
+        return true;
+      } catch {
+        return false;
+      }
     }
   }
 
