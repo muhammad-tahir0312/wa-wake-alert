@@ -1,18 +1,25 @@
 # WA Wake Alert: status (read this first)
 
+**How often does it check?** Continuously, not on a schedule. WhatsApp page
+changes trigger a re-read (throttled to every 0.4 s), so activity is seen
+within about a second while the WhatsApp tab is open. A one-minute watchdog
+checks the tab is open and logged in.
+
 ## Status
 
 | Area | Result |
 |---|---|
 | Required features (any number of watched chats with message/call triggers, a wake target with call/message/both, escalation, arm/disarm) | Done |
-| Extras (active hours, cooldown, keywords, watchdog, siren + notification, event log, test wake-up, export/import, selector check) | Done |
-| Unit and DOM tests (jsdom, synthetic fixtures) | 119/119 pass |
+| Extras (active hours, cooldown, keywords, watchdog, siren + notification, event log, test wake-up, export/import, selector check, load all chat names with a searchable dropdown) | Done |
+| Redesigned UI (design system, light/dark, accessible components) | Done; screenshots in `docs/screenshots/` |
+| Owner's live test on WhatsApp Web (Brave): chat suggestions, Test wake-up | Working |
+| Unit and DOM tests (jsdom, synthetic fixtures + live-layout regressions) | 134/134 pass |
 | ESLint 10 (flat config) | 0 problems |
 | `npm audit` | 0 vulnerabilities, no deprecated packages, all devDependencies on latest |
 | GitHub Actions CI (lint, validate, test) | Green on every push |
 | Real-browser smoke test (`npm run smoke`, headless, throwaway profile, no websites) | 23/23 pass on Chromium 157 **and Brave** (Chromium 158) |
-| Live WhatsApp Web check: chat list, rows, names, search box, header, Voice call button, composer | Selectors match. Read-only check, nothing clicked |
-| Live check: unread badge, missed-call icon, incoming call, in-call timer, end-call | Not verified; needs real activity or a real call |
+| Live WhatsApp Web check: chat list, rows, names, search box (incl. its empty-label state), header name, Voice call and Send buttons, message-search hits, missed-call icon | Verified on the live page and fixed where it differed |
+| Live check: unread badge, incoming-call overlay, in-call timer, end-call button | Not seen live (no such activity during checks); backup check added for unread |
 | Firefox | Zip built by `npm run package`; not run in Firefox |
 | Safari | Code is compatible; the Xcode wrapper needs a Mac (`docs/SAFARI.md`) |
 
@@ -28,8 +35,8 @@
 ## Blockers and what you need to do
 
 1. **Safari**: run the steps in `docs/SAFARI.md` on a Mac with Xcode.
-2. **The call-related selectors** (answered, end call, incoming call, missed
-   call) haven't been seen live. Run TESTING.md steps 2 to 6 once. If the
+2. **The call-related selectors** (answered, end call, incoming call) haven't
+   been seen live. Run TESTING.md steps 2 to 6 once. If the
    Selector check or the log shows `no-end-button` or similar, update
    `extension/content/selectors.js` (README > Updating selectors).
 3. **Background-tab timer throttling** can stretch ring and gap times. Keep

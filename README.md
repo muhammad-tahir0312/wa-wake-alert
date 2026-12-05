@@ -69,15 +69,26 @@ WhatsApp tab, dark theme and a narrow window. Regenerate them with
 
 ## How it works
 
-The content script runs only on `https://web.whatsapp.com/*`. A throttled
-`MutationObserver` re-reads the chat list when the page changes. A chat
+The content script runs only on `https://web.whatsapp.com/*`. It does not
+poll on a timer: a `MutationObserver` re-reads the chat list whenever
+WhatsApp changes the page (at most every 0.4 s), so new activity is noticed
+within about a second while the tab is open. The first 10 seconds after the
+tab loads only record a baseline, so old unread chats don't fire. A separate
+watchdog runs every minute to check the tab is still open and logged in. A chat
 triggers when its **unread counter goes up**. If the row's preview says
 "Missed voice/video call" or shows a missed-call icon, the event counts as a
 call; otherwise it counts as a message. The incoming-call overlay is also
 detected. It never opens a watched chat, so nothing gets marked as read.
 
-To wake you, it types the target's name into WhatsApp's search box, opens the
-chat whose name matches **exactly** (it refuses if there is no match or more
+Chat-name suggestions come from **Load chats from WhatsApp** (it also runs
+automatically on the first settings visit). WhatsApp only draws the chats
+on screen, so the extension brings the WhatsApp tab to the front for a few
+seconds, scrolls the list once, collects every name and restores the scroll
+position.
+
+To wake you, it types the target's name into WhatsApp's search box (without
+emoji, which WhatsApp search ignores), opens the chat whose name matches
+**exactly** (it refuses if there is no match or more
 than one), checks the chat header again, then clicks the voice-call button.
 After the ring time it clicks "End call". It never answers or declines
 incoming calls, and it never messages or calls anyone except the wake target.
