@@ -81,13 +81,22 @@
       });
     });
     parsed.sort((a, b) => a.offset - b.offset);
-    return parsed.map((r, i) => ({
+    // Position in the WHOLE list, not among the rendered rows: when the
+    // virtual list is scrolled, the first rendered row may be row 100.
+    // Estimate the row height as the smallest gap between offsets.
+    let unit = Infinity;
+    for (let i = 1; i < parsed.length; i++) {
+      const gap = parsed[i].offset - parsed[i - 1].offset;
+      if (gap > 0 && gap < unit) unit = gap;
+    }
+    if (!Number.isFinite(unit)) unit = 72;
+    return parsed.map((r) => ({
       name: r.name,
       unread: r.unread,
       time: r.time,
       preview: r.preview,
       missedCall: r.missedCall,
-      position: i,
+      position: Math.max(0, Math.round(r.offset / unit)),
     }));
   }
 

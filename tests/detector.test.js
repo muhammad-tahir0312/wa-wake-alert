@@ -122,6 +122,27 @@ describe('tracker', () => {
     make('Old Unread Far Down', 10000);
     expect(t.update(detector.readRows())).toEqual([]);
   });
+  it('does not fire for never-seen unread rows revealed by scrolling down', () => {
+    const t = detector.createTracker();
+    t.update(detector.readRows());
+    // The user scrolled: only rows far down the list are rendered now.
+    const grid = document.querySelector('[role="grid"]');
+    for (const r of Array.from(grid.children)) r.remove();
+    for (const [i, name] of ['Far Chat A', 'Far Chat B'].entries()) {
+      const r = document.createElement('div');
+      r.setAttribute('role', 'listitem');
+      r.style.transform = `translateY(${7200 + i * 72}px)`;
+      const title = document.createElement('span');
+      title.setAttribute('title', name);
+      title.textContent = name;
+      const badge = document.createElement('span');
+      badge.setAttribute('aria-label', '3 unread messages');
+      r.append(title, badge);
+      grid.appendChild(r);
+    }
+    expect(detector.readRows().map((r) => r.position)).toEqual([100, 101]);
+    expect(t.update(detector.readRows())).toEqual([]);
+  });
   it('reports each incoming call once, with the caller name', () => {
     const t = detector.createTracker();
     document.body.insertAdjacentHTML('beforeend', fixture('incoming-call.html'));
