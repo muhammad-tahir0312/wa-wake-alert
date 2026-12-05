@@ -1,0 +1,7 @@
+body { width: 340px; }
+main { padding: .75rem; }
+header { margin-bottom: .5rem; }
+header h1 { margin: 0; }
+.wake { border-color: var(--danger); }
+.actions { margin-bottom: .25rem; }
+.actions button { flex: 1; }

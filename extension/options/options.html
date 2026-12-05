@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WA Wake Alert - Settings</title>
+  <link rel="stylesheet" href="../ui/base.css">
+  <link rel="stylesheet" href="options.css">
+</head>
+<body>
+  <main>
+    <header class="row spread">
+      <h1>WA Wake Alert settings</h1>
+      <label class="switch" for="armed">
+        <span id="armed-label">Disarmed</span>
+        <input type="checkbox" id="armed" role="switch">
+        <span class="track" aria-hidden="true"></span>
+      </label>
+    </header>
+    <p class="small muted">Unofficial tool, not affiliated with WhatsApp or Meta. Settings are saved automatically and stay on this computer.</p>
+    <p id="toast" class="toast small" role="status" aria-live="polite"></p>
+    <ul id="problems" class="plain small warn" aria-live="polite"></ul>
+
+    <datalist id="seen-chats"></datalist>
+
+    <section class="card" aria-labelledby="watched-h">
+      <h2 id="watched-h">1. Watched chats</h2>
+      <p class="small muted">Contacts or groups whose messages or calls should wake you. Names must match the chat name shown in WhatsApp Web. Suggestions come from chats the extension has seen in your chat list.</p>
+      <form id="add-form" class="row" autocomplete="off">
+        <label for="add-name" class="sr-only">Chat name</label>
+        <input type="text" id="add-name" list="seen-chats" placeholder="e.g. Alice (Manager)" maxlength="200" required>
+        <button type="submit" class="primary">Add</button>
+      </form>
+      <ul id="watched" class="plain watched"></ul>
+    </section>
+
+    <section class="card" aria-labelledby="target-h">
+      <h2 id="target-h">2. Wake target</h2>
+      <p class="small muted">The chat (for example your second number) that gets called or messaged from this WhatsApp Web session. Nobody else is ever contacted.</p>
+      <div class="grid">
+        <label for="target-name">Target chat name</label>
+        <input type="text" id="target-name" list="seen-chats" placeholder="e.g. My 2nd phone" maxlength="200">
+        <label for="target-action">Action</label>
+        <select id="target-action">
+          <option value="call">Voice call</option>
+          <option value="message">Send a message</option>
+          <option value="both">Message, then voice call</option>
+        </select>
+        <label for="target-message">Message text</label>
+        <textarea id="target-message" rows="2" maxlength="1000" aria-describedby="target-message-help"></textarea>
+      </div>
+      <p id="target-message-help" class="small muted">{contact} is replaced by the watched chat's name. Message contents of incoming chats are never copied.</p>
+    </section>
+
+    <section class="card" aria-labelledby="esc-h">
+      <h2 id="esc-h">3. Escalation</h2>
+      <div class="grid">
+        <label for="esc-attempts">Call attempts</label>
+        <input type="number" id="esc-attempts" min="1" max="20" step="1">
+        <label for="esc-gap">Gap between attempts (seconds)</label>
+        <input type="number" id="esc-gap" min="10" max="900" step="5">
+        <label for="esc-ring">Ring time per attempt (seconds)</label>
+        <input type="number" id="esc-ring" min="10" max="120" step="5">
+      </div>
+      <p class="small muted">Calling stops as soon as a call is answered (the call timer appears) or you press Stop.</p>
+    </section>
+
+    <section class="card" aria-labelledby="alerts-h">
+      <h2 id="alerts-h">4. Filters and alerts</h2>
+      <div class="grid">
+        <label for="cooldown">Cooldown per chat (minutes, 0 = off)</label>
+        <input type="number" id="cooldown" min="0" max="1440" step="1">
+        <label for="sched-enabled">Only during active hours</label>
+        <span class="row"><input type="checkbox" id="sched-enabled">
+          <label for="sched-start" class="sr-only">From</label><input type="time" id="sched-start">
+          <span aria-hidden="true">to</span>
+          <label for="sched-end" class="sr-only">Until</label><input type="time" id="sched-end"></span>
+        <label for="alert-notify">Desktop notification</label>
+        <input type="checkbox" id="alert-notify">
+        <label for="alert-sound">Alarm sound in the WhatsApp tab</label>
+        <span class="row"><input type="checkbox" id="alert-sound">
+          <label for="alert-sound-secs" class="small">for</label>
+          <input type="number" id="alert-sound-secs" min="0" max="300" step="5"> <span class="small">seconds</span></span>
+        <label for="watchdog">Health watchdog (every minute)</label>
+        <input type="checkbox" id="watchdog">
+      </div>
+      <p class="small muted">Active hours wrap past midnight (23:00 to 08:00 works). Same start and end means all day. The watchdog notifies you if WhatsApp Web is closed, logged out or not responding while armed.</p>
+    </section>
+
+    <section class="card" aria-labelledby="log-h">
+      <div class="row spread">
+        <h2 id="log-h">Event log</h2>
+        <span class="row"><button type="button" id="test">Test wake-up</button><button type="button" id="clear-log">Clear log</button></span>
+      </div>
+      <p class="small muted">Last 200 events. Only chat names, event types and times are stored, never message text.</p>
+      <ul id="log" class="plain log"></ul>
+    </section>
+
+    <section class="card" aria-labelledby="backup-h">
+      <h2 id="backup-h">Backup</h2>
+      <p class="small muted">Export or import settings as JSON. The log and seen chat names are not included.</p>
+      <div class="row">
+        <button type="button" id="export">Export settings</button>
+        <label class="button-like" for="import-file">Import settings
+          <input type="file" id="import-file" accept="application/json,.json" class="sr-only"></label>
+      </div>
+      <details>
+        <summary>Show settings JSON (copy/paste)</summary>
+        <label for="json" class="sr-only">Settings JSON</label>
+        <textarea id="json" rows="8" spellcheck="false"></textarea>
+        <button type="button" id="import-text">Import from text</button>
+      </details>
+    </section>
+
+    <section class="card" aria-labelledby="diag-h">
+      <h2 id="diag-h">Diagnostics</h2>
+      <p class="small muted">Checks which WhatsApp Web selectors currently resolve in your open WhatsApp tab (read-only). Useful after a WhatsApp update.</p>
+      <div class="row">
+        <button type="button" id="selectors">Selector check</button>
+        <button type="button" id="clear-seen">Forget seen chat names</button>
+      </div>
+      <ul id="selector-report" class="plain small mono"></ul>
+    </section>
+  </main>
+  <script type="module" src="options.js"></script>
+</body>
+</html>

@@ -1,0 +1,112 @@
+// Smoke tests for the options page and popup in jsdom with a mocked chrome.
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+import { createChromeMock } from './helpers/chrome-mock.js';
+import { createController } from '../extension/lib/controller.js';
+
+function loadPage(path) {
+  const html = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'extension', path), 'utf8');
+  const body = /<body>([\s\S]*)<\/body>/.exec(html)[1].replace(/<script[\s\S]*?<\/script>/g, '');
+  document.body.innerHTML = body;
+}
+
+const flush = () => new Promise((r) => setTimeout(r, 20));
+
+function wire(chrome) {
+  const controller = createController(chrome);
+  chrome.runtime.sendMessage = vi.fn((msg) =>
+    controller.handleMessage(msg, { id: 'test-extension-id', url: 'chrome-extension://test-extension-id/options/options.html' }),
+  );
+  chrome.runtime.openOptionsPage = vi.fn();
+  return controller;
+}
+
+describe('options page', () => {
+  let chrome;
+  beforeEach(async () => {
+    vi.resetModules();
+    chrome = createChromeMock({ tabs: [] });
+    chrome._store().seenChats = ['Alice (Manager)', '<img src=x onerror=alert(1)>'];
+    wire(chrome);
+    vi.stubGlobal('chrome', chrome);
+    loadPage('options/options.html');
+    await import('../extension/options/options.js');
+    await flush();
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('offers seen chat names as suggestions, as plain text', () => {
+    const options = [...document.querySelectorAll('#seen-chats option')].map((o) => o.value);
+    expect(options).toContain('Alice (Manager)');
+    expect(document.querySelector('img')).toBeNull();
+  });
+
+  it('adds and removes a watched chat, rendering names as text', async () => {
+    const input = document.getElementById('add-name');
+    input.value = '<b>Ops Group</b>';
+    document.getElementById('add-form').dispatchEvent(new Event('submit', { cancelable: true }));
+    await flush();
+    expect(chrome._store().settings.watched).toEqual([{ name: '<b>Ops Group</b>', onMessage: true, onCall: true, keywords: [] }]);
+    expect(document.querySelector('#watched b')).toBeNull();
+    expect(document.querySelector('#watched .name').textContent).toBe('<b>Ops Group</b>');
+    document.querySelector('#watched button').click();
+    await flush();
+    expect(chrome._store().settings.watched).toEqual([]);
+  });
+
+  it('saves and clamps escalation values', async () => {
+    const el = document.getElementById('esc-attempts');
+    el.value = '99';
+    el.dispatchEvent(new Event('change'));
+    await flush();
+    expect(chrome._store().settings.escalation.attempts).toBe(20);
+    expect(el.value).toBe('20');
+  });
+
+  it('imports settings without arming', async () => {
+    document.getElementById('json').value = JSON.stringify({ armed: true, target: { name: 'My 2nd phone' } });
+    document.getElementById('import-text').click();
+    await flush();
+    expect(chrome._store().settings.target.name).toBe('My 2nd phone');
+    expect(chrome._store().settings.armed).toBe(false);
+  });
+});
+
+describe('popup', () => {
+  let chrome;
+  beforeEach(async () => {
+    vi.resetModules();
+    chrome = createChromeMock({ tabs: [] });
+    chrome._store().settings = { target: { name: 'My 2nd phone' }, watched: [{ name: 'Alice (Manager)' }] };
+    wire(chrome);
+    vi.stubGlobal('chrome', chrome);
+    loadPage('popup/popup.html');
+    await import('../extension/popup/popup.js');
+    await flush();
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('shows status and arms via the switch', async () => {
+    expect(document.getElementById('health').textContent).toMatch(/not open/);
+    expect(document.getElementById('summary').textContent).toMatch(/Watching 1 chat\. Wake target: My 2nd phone/);
+    const sw = document.getElementById('armed');
+    sw.checked = true;
+    sw.dispatchEvent(new Event('change'));
+    await flush();
+    expect(chrome._store().settings.armed).toBe(true);
+    expect(chrome.action.setBadgeText).toHaveBeenLastCalledWith({ text: '!' });
+  });
+
+  it('needs a second click before a test wake-up', async () => {
+    const btn = document.getElementById('test');
+    btn.click();
+    await flush();
+    expect(btn.textContent).toMatch(/again/);
+    expect(chrome._store().log).toBeUndefined();
+    btn.click();
+    await flush();
+    expect(document.getElementById('toast').textContent).toMatch(/not open/);
+  });
+});

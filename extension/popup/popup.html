@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WA Wake Alert</title>
+  <link rel="stylesheet" href="../ui/base.css">
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <main>
+    <header class="row spread">
+      <h1>WA Wake Alert</h1>
+      <label class="switch" for="armed">
+        <span id="armed-label">Disarmed</span>
+        <input type="checkbox" id="armed" role="switch" aria-describedby="armed-help">
+        <span class="track" aria-hidden="true"></span>
+      </label>
+    </header>
+    <p id="armed-help" class="sr-only">Arm to start watching WhatsApp Web for your chosen contacts.</p>
+
+    <section id="wake-card" class="card wake" hidden aria-live="assertive">
+      <h2>Waking you up</h2>
+      <p id="wake-status"></p>
+      <button id="stop" class="danger big" type="button">Stop</button>
+    </section>
+
+    <section class="card" aria-labelledby="status-h">
+      <h2 id="status-h" class="sr-only">Status</h2>
+      <p class="row spread"><span id="health">Checking</span>
+        <button id="open-wa" type="button" class="small">Open WhatsApp</button></p>
+      <p class="small muted" id="summary"></p>
+      <ul id="problems" class="plain small warn"></ul>
+    </section>
+
+    <div class="row actions">
+      <button id="test" type="button">Test wake-up</button>
+      <button id="options" type="button" class="primary">Settings</button>
+    </div>
+    <p id="toast" class="toast small" role="status" aria-live="polite"></p>
+
+    <section aria-labelledby="log-h">
+      <h2 id="log-h">Recent events</h2>
+      <ul id="log" class="plain log"></ul>
+    </section>
+  </main>
+  <script type="module" src="popup.js"></script>
+</body>
+</html>
