@@ -43,6 +43,11 @@
   // Fallback when no badge selector matches (WhatsApp changes attributes
   // often): a number-only bubble in the row's second line that is not part
   // of the message preview text.
+  function secondaryText(row) {
+    const area = row.querySelector('[data-testid="cell-frame-secondary"]');
+    return area ? (area.textContent || '').slice(0, 200) : '';
+  }
+
   function unreadBubble(row) {
     const area = row.querySelector('[data-testid="cell-frame-secondary"]');
     if (!area) return 0;
@@ -139,7 +144,11 @@
         unread: q('rowUnread', row) ? parseUnread(q('rowUnread', row)) : unreadBubble(row),
         time: timeEl ? (timeEl.textContent || '').trim().slice(0, 40) : '',
         preview,
-        missedCall: Boolean(q('rowMissedCallIcon', row)) || hasMissedSvgIcon(row) || TEXT.missedCall.test(preview),
+        missedCall:
+          Boolean(q('rowMissedCallIcon', row)) ||
+          hasMissedSvgIcon(row) ||
+          TEXT.missedCall.test(preview) ||
+          TEXT.missedCallAnywhere.test(secondaryText(row)),
         offset: rowOffset(row, domIndex * 1000),
       });
     });
@@ -169,9 +178,43 @@
    * Detect the incoming-call UI. Returns null or { callerName }.
    * Read-only: the extension never answers or declines calls.
    */
+  const ACCEPT_RE = /^(accept|answer)\b/i;
+  const DECLINE_RE = /^(decline|reject|ignore)\b/i;
+  function controlLabel(el) {
+    const svg = el.querySelector && el.querySelector('svg title');
+    return (el.getAttribute('aria-label') || el.getAttribute('title') || el.textContent || (svg && svg.textContent) || '').trim();
+  }
+
+  /**
+   * Fallback for an incoming-call UI the selectors don't know: the smallest
+   * container holding both an Accept/Answer and a Decline/Reject control.
+   * Caller name: its first span with a title that isn't a control label.
+   */
+  function findIncomingByControls(d) {
+    const controls = Array.from(d.querySelectorAll('button, [role="button"]'));
+    const accept = controls.find((b) => ACCEPT_RE.test(controlLabel(b)));
+    if (!accept) return null;
+    let box = accept.parentElement;
+    for (let i = 0; i < 8 && box; i++, box = box.parentElement) {
+      if (box.id === 'pane-side' || box.id === 'main' || box.id === 'app') return null;
+      const hasDecline = Array.from(box.querySelectorAll('button, [role="button"]')).some((b) => DECLINE_RE.test(controlLabel(b)));
+      if (hasDecline) {
+        // Widen a little to include the caller's name next to the buttons.
+        let wide = box;
+        for (let j = 0; j < 3 && wide && !q('incomingCallerName', wide); j++) {
+          const up = wide.parentElement;
+          if (!up || up.id === 'pane-side' || up.id === 'main' || up.id === 'app' || up === d.body) break;
+          wide = up;
+        }
+        return wide && q('incomingCallerName', wide) ? wide : box;
+      }
+    }
+    return null;
+  }
+
   function readIncomingCall(doc) {
     const d = doc || document;
-    const box = q('incomingCall', d);
+    const box = q('incomingCall', d) || findIncomingByControls(d);
     if (!box) return null;
     let callerName = textOf(q('incomingCallerName', box));
     if (!callerName) {
@@ -235,11 +278,20 @@
       for (const row of rows) {
         const key = NS.normalizeName(row.name);
         const prev = records.get(key);
+        // A missed call shows as the row's last activity ("Missed voice
+        // call" + icon), but WhatsApp doesn't always raise the unread count
+        // for it (verified live: calls didn't trigger while messages did).
+        // So a NEW missed-call preview (different time) is a call by itself.
+        // Only rows showing a clock time ("8:30 PM", "20:30") count: at
+        // midnight WhatsApp relabels old rows "Yesterday", which must not
+        // look like a new missed call.
+        const missedSig = row.missedCall && /\d{1,2}[:.]\d{2}/.test(row.time) ? row.time + '|' + row.preview : '';
         if (baselined && opts.now() >= settledAt) {
-          const fire = prev
+          const unreadUp = prev
             ? row.unread > prev.unread
             : row.unread > 0 && !suppressNew && row.position <= opts.newRowMaxPosition;
-          if (fire) {
+          const newMissed = Boolean(missedSig) && (prev ? missedSig !== prev.missedSig : !suppressNew && row.position <= opts.newRowMaxPosition);
+          if (unreadUp || newMissed) {
             events.push({
               chatName: row.name,
               kind: row.missedCall ? 'call' : 'message',
@@ -248,7 +300,7 @@
             });
           }
         }
-        records.set(key, { name: row.name, unread: row.unread, time: row.time });
+        records.set(key, { name: row.name, unread: row.unread, time: row.time, missedSig });
       }
       if (rows.length && !baselined) {
         baselined = true;

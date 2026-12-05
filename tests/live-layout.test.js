@@ -89,3 +89,49 @@ describe('live chat-list fallbacks', () => {
     expect(names).toEqual(expect.arrayContaining(['Alice (Manager)', 'My 2nd phone', 'Ops Group']));
   });
 });
+
+describe('call detection without an unread increase', () => {
+  const T0 = 1_000_000;
+  function rowsWith(preview, time, unread = 0) {
+    return [{ name: 'Alice (Manager)', unread, time, preview, missedCall: /missed/i.test(preview), position: 0 }];
+  }
+  it('fires a call when a watched row newly shows a missed call, even with no unread change', () => {
+    const tr = detector.createTracker({ now: () => T0 });
+    tr.update(rowsWith('Hi', '8:26 PM', 0));
+    expect(tr.update(rowsWith('Missed voice call', '8:28 PM', 0))).toMatchObject([{ chatName: 'Alice (Manager)', kind: 'call' }]);
+    // re-render of the same missed call: no repeat
+    expect(tr.update(rowsWith('Missed voice call', '8:28 PM', 0))).toEqual([]);
+    // a second missed call two minutes later fires again
+    expect(tr.update(rowsWith('Missed voice call', '8:30 PM', 0))).toHaveLength(1);
+  });
+  it('fires once when the missed call also raises the unread count', () => {
+    const tr = detector.createTracker({ now: () => T0 });
+    tr.update(rowsWith('Hi', '8:26 PM', 1));
+    expect(tr.update(rowsWith('Missed voice call', '8:28 PM', 2))).toHaveLength(1);
+  });
+  it('does not fire at midnight when "8:30 PM" becomes "Yesterday"', () => {
+    const tr = detector.createTracker({ now: () => T0 });
+    tr.update(rowsWith('Missed voice call', '8:30 PM', 0));
+    expect(tr.update(rowsWith('Missed voice call', 'Yesterday', 0))).toEqual([]);
+  });
+  it('does not fire for a missed call already there at load', () => {
+    const tr = detector.createTracker({ now: () => T0 });
+    expect(tr.update(rowsWith('Missed voice call', '8:30 PM', 0))).toEqual([]);
+    expect(tr.update(rowsWith('Missed voice call', '8:30 PM', 0))).toEqual([]);
+  });
+  it('reads "Missed voice call" anywhere in the second line', () => {
+    mount('chat-list.html');
+    const r = document.querySelector('[data-fixture="ops"]');
+    r.lastElementChild.setAttribute('data-testid', 'cell-frame-secondary');
+    r.lastElementChild.insertAdjacentHTML('beforeend', '<div><span>Missed voice call</span></div>');
+    expect(detector.readRows().find((x) => x.name === 'Ops Group').missedCall).toBe(true);
+  });
+  it('detects an unknown incoming-call panel by its Accept and Decline controls', () => {
+    mount('chat-list.html');
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      '<div class="ring"><span title="Alice (Manager)">Alice (Manager)</span><span>WhatsApp voice call</span><div><button><svg><title>Decline</title></svg></button><button aria-label="Accept call"></button></div></div>',
+    );
+    expect(detector.readIncomingCall()).toEqual({ callerName: 'Alice (Manager)' });
+  });
+});

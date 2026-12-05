@@ -34,6 +34,11 @@ same day.
   screenshot generator, and GitHub Actions CI.
 
 ### Fixed (found by testing on live WhatsApp Web)
+- Calls from watched contacts didn't trigger: WhatsApp doesn't always raise
+  the unread count for a missed call. A new "Missed voice/video call"
+  preview now triggers by itself (clock-time rows only, so the midnight
+  "Yesterday" relabel can't fire). There is also a backup check for an
+  incoming-call panel, found by its Accept and Decline buttons.
 - The open chat's name was read from the "last seen" line instead of the
   header title.
 - Emoji names: emoji are images, and WhatsApp's title attribute drops U+FE0F.

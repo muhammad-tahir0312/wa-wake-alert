@@ -122,6 +122,7 @@
 
   const TEXT = {
     missedCall: /^(missed (voice|video|group voice|group video) call|missed call)/i,
+    missedCallAnywhere: /\bmissed (voice |video |group voice |group video )?call\b/i,
     callPreview: /\b(voice|video) call\b/i,
     duration: /^\s*\d{1,2}:\d{2}(:\d{2})?\s*$/,
     unreadCount: /(\d+)/,
