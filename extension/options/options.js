@@ -2,6 +2,7 @@ import { h, clear, send, renderLog, hydrateIcons, enterActivatesToggles, icon, h
 import { LOG_LABELS } from '../lib/log.js';
 import { normalizeSettings, findProblems, exportSettings, importSettings, renderMessage, MAX_WATCHED } from '../lib/settings.js';
 import { parseKeywords, sameName } from '../lib/text.js';
+import { attachCombobox } from '../ui/combobox.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -211,11 +212,12 @@ function renderWatched() {
   for (const w of settings.watched) ul.append(watchRow(w));
 }
 
+let seenNames = [];
 function renderSeen(names) {
   seenCount = names.length;
-  const dl = $('seen-chats');
-  clear(dl);
-  for (const n of names.slice().sort((a, b) => a.localeCompare(b))) dl.append(h('option', { value: n }));
+  seenNames = names.slice().sort((a, b) => a.localeCompare(b));
+  addCombo.refresh();
+  targetCombo.refresh();
   $('seen-help').textContent = seenCount
     ? `${plural(seenCount, 'chat name')} remembered from your chat list, used only for suggestions.`
     : 'No names remembered yet. They are collected from your chat list for suggestions.';
@@ -442,6 +444,50 @@ $('armed').addEventListener('change', async (e) => {
   await load();
 });
 
+// ---- Chat name suggestions ------------------------------------------------------
+
+const noSuggestions = (term) =>
+  seenCount === 0
+    ? 'No chats loaded yet. Click "Load chats from WhatsApp".'
+    : term
+      ? 'No matching chat. You can still type the exact name.'
+      : '';
+const addCombo = attachCombobox($('add-name'), {
+  getOptions: () =>
+    seenNames.filter((n) => !settings.watched.some((w) => sameName(w.name, n)) && !(settings.target.name && sameName(settings.target.name, n))),
+  emptyText: noSuggestions,
+});
+const targetCombo = attachCombobox($('target-name'), {
+  getOptions: () => seenNames.filter((n) => !settings.watched.some((w) => sameName(w.name, n))),
+  emptyText: noSuggestions,
+  onPick: () => $('target-name').dispatchEvent(new Event('change', { bubbles: true })),
+});
+
+let loadingChats = false;
+async function loadChats(auto) {
+  if (loadingChats) return;
+  loadingChats = true;
+  const btn = $('load-chats');
+  const status = $('load-chats-status');
+  btn.disabled = true;
+  status.textContent = 'Reading your chat list in WhatsApp Web…';
+  try {
+    const res = await send('ui:collectChats');
+    if (res && res.ok) {
+      status.textContent = `Found ${plural(res.count, 'chat')}.`;
+      if (!auto) toast(`Loaded ${plural(res.count, 'chat')} from WhatsApp`);
+    } else {
+      status.textContent = (res && res.error) || 'Could not load chats.';
+    }
+  } catch {
+    status.textContent = 'Could not load chats.';
+  } finally {
+    btn.disabled = false;
+    loadingChats = false;
+  }
+}
+$('load-chats').addEventListener('click', () => loadChats(false));
+
 // ---- Watched chats: add ---------------------------------------------------------
 
 function addError(text) {
@@ -603,4 +649,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
   }
 });
 
-load();
+// First visit: fill the name suggestions from the WhatsApp tab automatically.
+load().then(() => {
+  if (seenCount === 0) loadChats(true);
+});

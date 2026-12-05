@@ -37,10 +37,29 @@ describe('options page', () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it('offers seen chat names as suggestions, as plain text', () => {
-    const options = [...document.querySelectorAll('#seen-chats option')].map((o) => o.value);
+  it('offers seen chat names in a dropdown when the field is focused, as plain text', () => {
+    const input = document.getElementById('add-name');
+    input.dispatchEvent(new Event('focus'));
+    const list = document.getElementById(input.getAttribute('aria-controls'));
+    expect(list.hidden).toBe(false);
+    expect(input.getAttribute('aria-expanded')).toBe('true');
+    const options = [...list.querySelectorAll('[role="option"]')].map((o) => o.textContent);
     expect(options).toContain('Alice (Manager)');
     expect(document.querySelector('img')).toBeNull();
+  });
+
+  it('filters suggestions as you type and picks one with the keyboard', () => {
+    const input = document.getElementById('add-name');
+    input.dispatchEvent(new Event('focus'));
+    input.value = 'ali';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    const list = document.getElementById(input.getAttribute('aria-controls'));
+    const options = [...list.querySelectorAll('[role="option"]')].map((o) => o.textContent);
+    expect(options.every((n) => n.toLowerCase().includes('ali'))).toBe(true);
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    expect(input.value).toBe(options[0]);
+    expect(list.hidden).toBe(true);
   });
 
   it('adds and removes a watched chat, rendering names as text', async () => {

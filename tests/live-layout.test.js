@@ -62,3 +62,30 @@ describe('live search behaviour', () => {
     expect(detector.readRows().filter((r) => r.name === 'My 2nd phone')).toHaveLength(1);
   });
 });
+
+describe('live chat-list fallbacks', () => {
+  beforeEach(() => mount('chat-list.html'));
+  it('reads an unread count from a bare number bubble in the second line', () => {
+    const r = document.querySelector('[data-fixture="alice"]');
+    r.lastElementChild.setAttribute('data-testid', 'cell-frame-secondary');
+    r.lastElementChild.insertAdjacentHTML('beforeend', '<div><span>3</span></div>');
+    expect(detector.readRows().find((x) => x.name === 'Alice (Manager)').unread).toBe(3);
+  });
+  it('does not mistake a numeric message preview for an unread badge', () => {
+    const r = document.querySelector('[data-fixture="alice"]');
+    r.lastElementChild.setAttribute('data-testid', 'cell-frame-secondary');
+    const p = r.querySelector('[data-testid="last-msg-status"] span[title]');
+    p.setAttribute('title', '42');
+    p.textContent = '42';
+    expect(detector.readRows().find((x) => x.name === 'Alice (Manager)').unread).toBe(0);
+  });
+  it('treats the live "callback" phone icon as a missed call', () => {
+    const r = document.querySelector('[data-fixture="ops"]');
+    r.lastElementChild.insertAdjacentHTML('afterbegin', '<svg><title>ic-phone-callback-filled</title></svg>');
+    expect(detector.readRows().find((x) => x.name === 'Ops Group').missedCall).toBe(true);
+  });
+  it('collects names (falls back to the rendered rows without layout)', async () => {
+    const names = await detector.collectChatNames({ stepDelayMs: 0 });
+    expect(names).toEqual(expect.arrayContaining(['Alice (Manager)', 'My 2nd phone', 'Ops Group']));
+  });
+});

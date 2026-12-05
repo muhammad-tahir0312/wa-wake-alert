@@ -120,9 +120,25 @@ describe('controller', () => {
   it('stores seen chat names deduplicated and capped', async () => {
     await env.c.handleMessage({ type: 'wa:seenChats', names: ['Alice (Manager)', 'alice (manager)', 'Ops Group', 42] }, WA_SENDER);
     expect(env.chrome._store().seenChats).toEqual(['Alice (Manager)', 'Ops Group']);
-    const many = Array.from({ length: 200 }, (_, i) => `Chat ${i}`);
+    const many = Array.from({ length: 400 }, (_, i) => `Chat ${i}`);
     for (let i = 0; i < 4; i++) await env.c.handleMessage({ type: 'wa:seenChats', names: many.map((n) => n + '-' + i) }, WA_SENDER);
-    expect(env.chrome._store().seenChats.length).toBe(500);
+    expect(env.chrome._store().seenChats.length).toBe(1000);
+  });
+
+  it('collects every chat name from the WhatsApp tab on request', async () => {
+    env.chrome.tabs.query = async () => [{ id: 7, url: 'https://web.whatsapp.com/' }];
+    env.chrome.tabs.sendMessage = async (_id, m) => (m.type === 'chats:collect' ? { ok: true, names: ['Alice (Manager)', 'Zed Far Down', 'Ops Group'] } : undefined);
+    const res = await env.c.handleMessage({ type: 'ui:collectChats' }, UI_SENDER);
+    expect(res).toEqual({ ok: true, count: 3 });
+    expect(env.chrome._store().seenChats).toEqual(expect.arrayContaining(['Zed Far Down']));
+  });
+
+  it('explains why collecting failed', async () => {
+    env.chrome.tabs.query = async () => [];
+    expect((await env.c.handleMessage({ type: 'ui:collectChats' }, UI_SENDER)).ok).toBe(false);
+    env.chrome.tabs.query = async () => [{ id: 7, url: 'https://web.whatsapp.com/' }];
+    env.chrome.tabs.sendMessage = async () => ({ ok: false, error: 'waking' });
+    expect((await env.c.handleMessage({ type: 'ui:collectChats' }, UI_SENDER)).error).toMatch(/wake-up is running/);
   });
 
   it('setArmed toggles the badge and logs', async () => {

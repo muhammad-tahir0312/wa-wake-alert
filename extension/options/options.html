@@ -72,12 +72,16 @@
           <div class="add-row">
             <div class="input-icon grow">
               <span data-icon="search" class="icon-sm"></span>
-              <input type="text" id="add-name" class="input" list="seen-chats" placeholder="e.g. Alice (Manager)" maxlength="200" aria-describedby="add-help add-error">
+              <input type="text" id="add-name" class="input" placeholder="e.g. Alice (Manager)" maxlength="200" aria-describedby="add-help add-error">
             </div>
             <button type="submit" class="btn btn-primary"><span data-icon="plus" class="icon-sm"></span>Add chat</button>
           </div>
           <p id="add-error" class="error-msg" hidden></p>
-          <p id="add-help" class="help">Type the name exactly as WhatsApp Web shows it. Suggestions come from chats seen in your chat list.</p>
+          <div class="load-chats">
+            <button type="button" id="load-chats" class="btn btn-secondary btn-sm"><span data-icon="refresh" class="icon-sm"></span>Load chats from WhatsApp</button>
+            <span id="load-chats-status" class="help" role="status"></span>
+          </div>
+          <p id="add-help" class="help">Click the box to pick from your chats, or type to filter. Names must match WhatsApp Web exactly.</p>
         </form>
 
         <ul id="watched" class="watched-list plain" aria-label="Watched chats"></ul>
@@ -96,7 +100,7 @@
         <div class="form-stack">
           <div class="field">
             <label for="target-name" class="field-label">Wake target chat</label>
-            <input type="text" id="target-name" class="input input-md" list="seen-chats" placeholder="e.g. My 2nd phone" maxlength="200" aria-describedby="target-help target-error">
+            <div class="combo-wrap"><input type="text" id="target-name" class="input input-md" placeholder="e.g. My 2nd phone" maxlength="200" aria-describedby="target-help target-error"></div>
             <p id="target-error" class="error-msg" hidden></p>
             <p id="target-help" class="help">Usually your other phone number, saved as a contact. It must match one chat exactly.</p>
           </div>
@@ -383,7 +387,6 @@
     </main>
   </div>
 
-  <datalist id="seen-chats"></datalist>
   <div class="toast-region" role="status" aria-live="polite">
     <div class="toast" hidden><span id="toast"></span></div>
   </div>

@@ -31,12 +31,27 @@
 
   // Live WhatsApp (Dec 2026) draws icons as <svg><title>wds-ic-...</title>
   // instead of data-icon attributes. Treat any icon whose title mentions
-  // "miss" (a missed-call arrow) as a missed call.
+  // "miss" as a missed call. Verified live: the Calls tab draws missed calls
+  // with "ic-phone-callback-filled" (outgoing calls are "...call-made...").
   function hasMissedSvgIcon(row) {
     for (const t of row.querySelectorAll('svg title')) {
-      if (/miss/i.test(t.textContent || '')) return true;
+      if (/miss|callback/i.test(t.textContent || '')) return true;
     }
     return false;
+  }
+
+  // Fallback when no badge selector matches (WhatsApp changes attributes
+  // often): a number-only bubble in the row's second line that is not part
+  // of the message preview text.
+  function unreadBubble(row) {
+    const area = row.querySelector('[data-testid="cell-frame-secondary"]');
+    if (!area) return 0;
+    for (const el of area.querySelectorAll('span, div')) {
+      if (el.children.length || el.closest('span[title]')) continue;
+      const t = (el.textContent || '').trim();
+      if (/^\d{1,4}$/.test(t)) return Number(t);
+    }
+    return 0;
   }
 
   function parseUnread(el) {
@@ -65,6 +80,42 @@
    * Parse the visible chat list.
    * @returns {{ name: string, unread: number, time: string, preview: string, missedCall: boolean, position: number }[]}
    */
+  /**
+   * Names of ALL chats, not just the ~20 rows WhatsApp renders at once.
+   * Verified live (Dec 2026): #pane-side is the scroll container of a
+   * virtualised list (about 75 px per chat). Scroll it top to bottom in
+   * steps, read the rendered rows at each step, then restore the user's
+   * scroll position. Read-only apart from scrolling; opens nothing.
+   * @returns {Promise<string[]>}
+   */
+  async function collectChatNames({ stepDelayMs = 120, maxMs = 30000, max = 1000 } = {}) {
+    const list = q('chatList');
+    if (!list) return [];
+    const scroller = list.closest('#pane-side') || list;
+    const start = scroller.scrollTop;
+    const names = new Map();
+    const grab = () => {
+      for (const r of readRows()) {
+        const key = NS.normalizeName(r.name);
+        if (key && !names.has(key)) names.set(key, r.name);
+      }
+    };
+    const t0 = Date.now();
+    try {
+      grab();
+      let y = 0;
+      while (y < scroller.scrollHeight && names.size < max && Date.now() - t0 < maxMs) {
+        y += Math.max(200, Math.floor(scroller.clientHeight * 0.8));
+        scroller.scrollTop = y;
+        await NS.sleep(stepDelayMs);
+        grab();
+      }
+    } finally {
+      scroller.scrollTop = start;
+    }
+    return Array.from(names.values()).slice(0, max);
+  }
+
   function readRows(doc) {
     const list = q('chatList', doc || document);
     if (!list) return [];
@@ -85,7 +136,7 @@
       const timeEl = q('rowTime', row);
       parsed.push({
         name,
-        unread: q('rowUnread', row) ? parseUnread(q('rowUnread', row)) : 0,
+        unread: q('rowUnread', row) ? parseUnread(q('rowUnread', row)) : unreadBubble(row),
         time: timeEl ? (timeEl.textContent || '').trim().slice(0, 40) : '',
         preview,
         missedCall: Boolean(q('rowMissedCallIcon', row)) || hasMissedSvgIcon(row) || TEXT.missedCall.test(preview),
@@ -230,5 +281,5 @@
     };
   }
 
-  NS.detector = { getAppState, parseTitleCount, readRows, readIncomingCall, isCallConnected, createTracker };
+  NS.detector = { getAppState, parseTitleCount, readRows, readIncomingCall, isCallConnected, createTracker, collectChatNames };
 })();

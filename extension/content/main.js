@@ -20,6 +20,7 @@
   let lastConnected = false;
   let scanTimer = null;
   let lastScan = 0;
+  let collecting = false;
 
   function send(message) {
     try {
@@ -62,7 +63,7 @@
 
     const rows = detector.readRows();
     const events = tracker
-      .update(rows, { suppressNewRows: runner.isBusy() })
+      .update(rows, { suppressNewRows: runner.isBusy() || collecting })
       .concat(tracker.updateIncoming(detector.readIncomingCall()));
     for (const ev of events) send(Object.assign({ type: 'wa:activity' }, ev));
 
@@ -121,6 +122,23 @@
         if (started && c.soundSeconds > 0) NS.alarm.play(c.soundSeconds);
         sendResponse({ started });
         return false;
+      }
+      case 'chats:collect': {
+        // Rows scrolled into view while collecting are treated as already
+        // seen (suppressNewRows), so this can never trigger a wake-up.
+        if (collecting || runner.isActive() || detector.getAppState() !== 'chats') {
+          sendResponse({ ok: false, error: runner.isActive() ? 'waking' : collecting ? 'busy' : 'not-ready' });
+          return false;
+        }
+        collecting = true;
+        detector
+          .collectChatNames()
+          .then((names) => sendResponse({ ok: true, names }))
+          .catch(() => sendResponse({ ok: false, error: 'failed' }))
+          .finally(() => {
+            collecting = false;
+          });
+        return true; // async response
       }
       case 'wake:stop':
         runner.stop();

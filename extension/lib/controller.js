@@ -9,7 +9,7 @@ import { normalizeName } from './text.js';
 export const WA_URL_PATTERN = 'https://web.whatsapp.com/*';
 export const WA_URL = 'https://web.whatsapp.com/';
 export const HEALTH_ALARM = 'wa-health';
-export const MAX_SEEN_CHATS = 500;
+export const MAX_SEEN_CHATS = 1000;
 const HEALTH_RENOTIFY_MS = 30 * 60_000;
 
 export function defaultRuntime() {
@@ -245,13 +245,29 @@ export function createController(api, opts = {}) {
     return { ok: true };
   }
 
+  /** Ask the WhatsApp tab to list every chat name (it scrolls the list once). */
+  async function collectChats() {
+    const tabs = await whatsappTabs();
+    if (!tabs.length) return { ok: false, error: 'WhatsApp Web tab is not open.' };
+    const res = await sendToTab(tabs[0].id, { type: 'chats:collect' });
+    if (!res || !res.ok) {
+      const why = res && res.error === 'waking' ? 'A wake-up is running; try again after it ends.'
+        : res && res.error === 'not-ready' ? 'WhatsApp Web is not showing your chats yet (logged out or still loading).'
+        : 'Could not read the chat list. Reload the WhatsApp tab and try again.';
+      return { ok: false, error: why };
+    }
+    const names = Array.isArray(res.names) ? res.names.filter((n) => typeof n === 'string') : [];
+    await onSeenChats({ names });
+    return { ok: true, count: names.length };
+  }
+
   async function onSeenChats(msg) {
     if (!Array.isArray(msg.names)) return { ok: false };
     return serial(async () => {
       const { seenChats } = await storage.get('seenChats');
       const list = Array.isArray(seenChats) ? seenChats : [];
       const keys = new Set(list.map(normalizeName));
-      for (const n of msg.names.slice(0, 200)) {
+      for (const n of msg.names.slice(0, 1000)) {
         if (typeof n !== 'string') continue;
         const name = n.trim().slice(0, 200);
         const key = normalizeName(name);
@@ -426,6 +442,8 @@ export function createController(api, opts = {}) {
       case 'ui:clearLog':
         await serial(() => storage.set({ log: [] }));
         return { ok: true };
+      case 'ui:collectChats':
+        return collectChats();
       case 'ui:clearSeen':
         await serial(() => storage.set({ seenChats: [] }));
         return { ok: true };

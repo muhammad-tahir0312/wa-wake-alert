@@ -200,3 +200,20 @@ ul.selector-list {
   html { scroll-padding-top: 150px; }
   .section { scroll-margin-top: 150px; }
 }
+
+/* Name suggestions (ui/combobox.js) */
+.combo-wrap { position: relative; }
+.combo { position: relative; }
+.combo-list {
+  position: absolute; z-index: 30; left: 0; right: 0; top: calc(100% + 4px);
+  max-height: 280px; overflow-y: auto; margin: 0; padding: 4px; list-style: none;
+  background: var(--surface); border: 1px solid var(--border-strong);
+  border-radius: var(--radius); box-shadow: var(--shadow-lg);
+}
+.combo-option {
+  padding: 8px 10px; border-radius: var(--radius-sm); cursor: pointer;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.combo-option:hover, .combo-option[aria-selected="true"] { background: var(--accent-soft); color: var(--accent-soft-text); }
+.combo-empty { padding: 8px 10px; color: var(--text-muted); }
+.load-chats { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
