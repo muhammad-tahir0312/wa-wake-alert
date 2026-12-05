@@ -4,7 +4,8 @@
 
 /**
  * Normalise a WhatsApp display name for comparison: Unicode NFC, strip
- * bidi/zero-width marks WhatsApp inserts, collapse whitespace, lower-case.
+ * bidi/zero-width marks WhatsApp inserts and emoji variation selectors
+ * (WhatsApp's title attribute drops U+FE0F), collapse whitespace, lower-case.
  * @param {unknown} name
  * @returns {string}
  */
@@ -13,6 +14,7 @@ export function normalizeName(name) {
   return name
     .normalize('NFC')
     .replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, '')
+    .replace(/\uFE0E|\uFE0F/g, '')
     .replace(/\s+/g, ' ')
     .trim()
     .toLocaleLowerCase();

@@ -15,12 +15,34 @@
 
   NS.normalizeName = function normalizeName(name) {
     if (typeof name !== 'string') return '';
-    return name.normalize('NFC').replace(INVISIBLE, '').replace(/\s+/g, ' ').trim().toLocaleLowerCase();
+    return name.normalize('NFC').replace(INVISIBLE, '').replace(/\uFE0E|\uFE0F/g, '').replace(/\s+/g, ' ').trim().toLocaleLowerCase();
   };
 
   NS.sameName = function sameName(a, b) {
     const na = NS.normalizeName(a);
     return na !== '' && na === NS.normalizeName(b);
+  };
+
+  /**
+   * Visible text of a name element. WhatsApp renders emoji as <img alt>,
+   * so textContent alone loses them. Walk the subtree using each image's alt
+   * text; fall back to the title attribute.
+   */
+  NS.elementName = function elementName(el) {
+    if (!el) return '';
+    let out = '';
+    const walk = (node) => {
+      for (const child of node.childNodes) {
+        if (child.nodeType === 3) out += child.nodeValue;
+        else if (child.nodeType === 1) {
+          if (child.tagName === 'IMG') out += child.getAttribute('alt') || '';
+          else walk(child);
+        }
+      }
+    };
+    walk(el);
+    out = out.trim();
+    return out || (el.getAttribute('title') || '').trim();
   };
 
   NS.sleep = function sleep(ms) {

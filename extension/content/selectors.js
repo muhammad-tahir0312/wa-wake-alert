@@ -81,7 +81,11 @@
     ],
     // Search results reuse chatRow / rowTitle.
     openChatHeader: ['#main header', '[data-testid="conversation-header"]', 'div[role="main"] header'],
-    openChatTitle: ['span[title]', 'span[dir="auto"]', 'div[role="button"] span'],
+    // The chat name. Verified live (Dec 2026): the name is the first
+    // span[dir="auto"] in the header and has NO title attribute; the first
+    // span[title] in the header is the "last seen ..." subtitle, so it must
+    // not come first here.
+    openChatTitle: ['span[dir="auto"]', 'div[role="button"] span', 'span[title]'],
     composer: [
       'footer div[contenteditable="true"][aria-label*="message" i]',
       'footer div[contenteditable="true"][data-tab="10"]',

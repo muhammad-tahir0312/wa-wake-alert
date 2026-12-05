@@ -24,12 +24,11 @@ function simulateWhatsApp() {
     const r = e.target.closest('[role="listitem"]');
     if (!r) return;
     const name = r.querySelector('span[title]').getAttribute('title');
-    const t = document.querySelector('#main header span[title]');
-    t.setAttribute('title', name);
+    const t = document.querySelector('#main header span[dir="auto"]');
     t.textContent = name;
   });
   document.querySelector('[aria-label="Voice call"]').addEventListener('click', () => {
-    calls.push(document.querySelector('#main header span[title]').getAttribute('title'));
+    calls.push(document.querySelector('#main header span[dir="auto"]').textContent);
     const box = document.createElement('div');
     box.setAttribute('role', 'dialog');
     box.id = 'outgoing';
@@ -47,7 +46,7 @@ function simulateWhatsApp() {
       const b = document.createElement('button');
       b.setAttribute('aria-label', 'Send');
       b.addEventListener('click', () => {
-        sent.push({ to: document.querySelector('#main header span[title]').getAttribute('title'), text: composer.textContent });
+        sent.push({ to: document.querySelector('#main header span[dir="auto"]').textContent, text: composer.textContent });
         composer.textContent = '';
         b.remove();
       });
@@ -103,7 +102,7 @@ describe('actions', () => {
     // A buggy page that switches to a different chat when search is cleared.
     const search = document.querySelector('[aria-label="Search input textbox"]');
     search.addEventListener('input', () => {
-      if (search.textContent === '') document.querySelector('#main header span[title]').setAttribute('title', 'Ops Group');
+      if (search.textContent === '') document.querySelector('#main header span[dir="auto"]').textContent = 'Ops Group';
     });
     const calls = [];
     document.querySelector('[aria-label="Voice call"]').addEventListener('click', () => calls.push('x'));

@@ -29,6 +29,16 @@
     return (el.getAttribute('title') || el.textContent || '').trim();
   }
 
+  // Live WhatsApp (Dec 2026) draws icons as <svg><title>wds-ic-...</title>
+  // instead of data-icon attributes. Treat any icon whose title mentions
+  // "miss" (a missed-call arrow) as a missed call.
+  function hasMissedSvgIcon(row) {
+    for (const t of row.querySelectorAll('svg title')) {
+      if (/miss/i.test(t.textContent || '')) return true;
+    }
+    return false;
+  }
+
   function parseUnread(el) {
     if (!el) return 0;
     const label = el.getAttribute('aria-label') || '';
@@ -62,7 +72,7 @@
     const parsed = [];
     rows.forEach((row, domIndex) => {
       const titleEl = q('rowTitle', row);
-      const name = textOf(titleEl);
+      const name = titleEl ? (titleEl.getAttribute('title') || NS.elementName(titleEl)).trim() : '';
       if (!name) return;
       let previewEl = q('rowPreview', row);
       if (!previewEl || previewEl === titleEl) {
@@ -76,7 +86,7 @@
         unread: q('rowUnread', row) ? parseUnread(q('rowUnread', row)) : 0,
         time: timeEl ? (timeEl.textContent || '').trim().slice(0, 40) : '',
         preview,
-        missedCall: Boolean(q('rowMissedCallIcon', row)) || TEXT.missedCall.test(preview),
+        missedCall: Boolean(q('rowMissedCallIcon', row)) || hasMissedSvgIcon(row) || TEXT.missedCall.test(preview),
         offset: rowOffset(row, domIndex * 1000),
       });
     });

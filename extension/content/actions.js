@@ -73,7 +73,7 @@
     const header = q('openChatHeader');
     if (!header) return '';
     const t = q('openChatTitle', header);
-    return t ? (t.getAttribute('title') || t.textContent || '').trim() : '';
+    return NS.elementName(t);
   }
 
   function isTargetOpen(name) {
@@ -86,7 +86,7 @@
     if (!list) return [];
     return qa('chatRow', list).filter((row) => {
       const t = q('rowTitle', row);
-      return t && NS.sameName(t.getAttribute('title') || t.textContent, name);
+      return t && NS.sameName(NS.elementName(t), name);
     });
   }
 
