@@ -293,6 +293,16 @@ export function createController(api, opts = {}) {
         await updateBadge();
       }
     }
+    // The wake tab was reloaded mid wake-up: it reports waking: false.
+    const fresh = (await load()).runtime;
+    if (fresh.wake.active && fresh.wake.tabId !== undefined) {
+      const s = await sendToTab(fresh.wake.tabId, { type: 'status:query' });
+      if (!s || s.waking === false) {
+        await saveRuntime((r) => ({ ...r, wake: { active: false, lastOutcome: 'tab-lost' } }));
+        await log({ type: 'wake', detail: 'finished: tab-lost' });
+        await updateBadge();
+      }
+    }
     if (!settings.armed) return 'disarmed';
     const tabs = await whatsappTabs();
     if (!tabs.length) return setHealth('no-tab');
@@ -373,7 +383,9 @@ export function createController(api, opts = {}) {
     if (sender && sender.id && api.runtime.id && sender.id !== api.runtime.id) return { ok: false, error: 'foreign-sender' };
     const url = String(sender?.url || sender?.tab?.url || '');
     const fromWhatsApp = url.startsWith(WA_URL);
-    const fromExtensionPage = url.startsWith(api.runtime.getURL(''));
+    // Safari may omit sender.url for the popup; a sender without tab and URL
+    // can only be an extension page (content scripts always have a tab).
+    const fromExtensionPage = url.startsWith(api.runtime.getURL('')) || (!sender?.tab && !url);
     if (msg.type.startsWith('wa:') && !fromWhatsApp) return { ok: false, error: 'not-from-whatsapp' };
     if (msg.type.startsWith('ui:') && !fromExtensionPage) return { ok: false, error: 'not-from-extension-page' };
     switch (msg.type) {
@@ -415,6 +427,7 @@ export function createController(api, opts = {}) {
 
   return {
     init,
+    ensureAlarm,
     handleMessage,
     checkHealth,
     updateBadge,

@@ -18,6 +18,7 @@ beforeAll(async () => {
   };
   vi.stubGlobal('chrome', chrome);
   await import('./helpers/load-content.js');
+  globalThis.WAWA.settleMs = 0; // skip the 10 s post-load settle window
   await import('../extension/content/main.js');
 });
 

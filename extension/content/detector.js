@@ -147,7 +147,10 @@
    * (new messages move a chat to the top).
    */
   function createTracker(options) {
-    const opts = Object.assign({ newRowMaxPosition: 5 }, options || {});
+    // settleMs: after the first scan keep recording without firing for a
+    // while, in case WhatsApp renders/syncs the list progressively on load.
+    const opts = Object.assign({ newRowMaxPosition: 5, settleMs: 0, now: () => Date.now() }, options || {});
+    let settledAt = 0;
     const records = new Map();
     let baselined = false;
     let lastIncoming = '';
@@ -158,7 +161,7 @@
       for (const row of rows) {
         const key = NS.normalizeName(row.name);
         const prev = records.get(key);
-        if (baselined) {
+        if (baselined && opts.now() >= settledAt) {
           const fire = prev
             ? row.unread > prev.unread
             : row.unread > 0 && !suppressNew && row.position <= opts.newRowMaxPosition;
@@ -173,7 +176,10 @@
         }
         records.set(key, { name: row.name, unread: row.unread, time: row.time });
       }
-      if (rows.length) baselined = true;
+      if (rows.length && !baselined) {
+        baselined = true;
+        settledAt = opts.now() + opts.settleMs;
+      }
       return events;
     }
 

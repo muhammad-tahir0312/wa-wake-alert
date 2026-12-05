@@ -59,6 +59,10 @@ like.
    language.
 5. **Do you want a per-chat cooldown**, or a per-contact schedule, instead of
    the global ones?
-6. **Should a watched contact's call also trigger when you answer it on
+6. **Is your browser's timer throttling a problem?** If ring or gap times
+   run noticeably late with the tab in the background, tell me. A fix would
+   be to drive timing from `chrome.alarms` (30 s minimum) or keep the tab
+   audible.
+7. **Should a watched contact's call also trigger when you answer it on
    another device?** Currently an incoming call triggers as soon as the
    ringing overlay appears (if "calls" is ticked for that chat).

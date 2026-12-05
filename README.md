@@ -9,9 +9,15 @@ your second phone, from that same WhatsApp Web session.
 > connected to WhatsApp or Meta Platforms, Inc. "WhatsApp" is a trademark of
 > its owner and is used here only to describe what the extension works with.
 
-Works on Chrome and Brave (Manifest V3). Firefox 128+ is supported through a
-generated package. The code is Safari-compatible, but Safari needs a Mac to
-wrap it in an app (see [docs/SAFARI.md](docs/SAFARI.md)).
+Built for Chrome and Brave (Manifest V3). A Firefox 128+ package is
+generated from the same code. The code is written to be Safari-compatible,
+but Safari needs a Mac to wrap it in an app (see
+[docs/SAFARI.md](docs/SAFARI.md)).
+
+> **Status: version 0.1.0, not yet tried in a real browser or on the live
+> WhatsApp Web site.** The logic is covered by automated tests against
+> synthetic HTML only. Run [docs/TESTING.md](docs/TESTING.md) before you rely
+> on it.
 
 ## Features
 
@@ -154,8 +160,15 @@ cannot reach the extension.
 - **Muted or archived chats** may not show unread counters in the main list,
   so they may not trigger.
 - Browsers may block the alarm sound until you have interacted with the
-  WhatsApp tab. Background tabs are throttled; timings may be off by a second
-  or two.
+  WhatsApp tab. Chrome throttles timers in tabs that have been hidden for a
+  while, so ring and gap times can run late, by up to about a minute in the
+  worst case. During a call or while the siren plays the tab is usually not
+  throttled. Keeping the WhatsApp tab in its own window helps.
+- **Leave the wake target's chat open** in WhatsApp Web, not a watched chat.
+  A watched chat that is open on screen gets its messages marked as read
+  immediately, so its unread counter never goes up and it won't trigger.
+- For 10 seconds after the WhatsApp tab loads, the extension only records
+  the chat list (while WhatsApp finishes syncing) and doesn't trigger.
 - Whether a call was answered is detected by the call timer appearing. If
   WhatsApp opens the call in a separate window, the extension also checks
   there, but this is unverified on the live site.

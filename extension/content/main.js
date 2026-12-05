@@ -14,7 +14,7 @@
 
   const { detector, selectors } = NS;
   const SCAN_THROTTLE_MS = 400;
-  const tracker = detector.createTracker();
+  const tracker = detector.createTracker({ settleMs: typeof NS.settleMs === 'number' ? NS.settleMs : 10000 });
   const sentNames = new Set();
   let lastAppState = '';
   let lastConnected = false;

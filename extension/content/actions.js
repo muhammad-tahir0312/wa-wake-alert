@@ -52,10 +52,14 @@
     }
     // contenteditable (WhatsApp uses a Lexical editor): execCommand keeps
     // the editor's internal state in sync. Fall back for engines without it.
-    let ok;
+    let ok = false;
+    const focused = document.activeElement === el || el.contains(document.activeElement);
     try {
-      document.execCommand('selectAll', false);
-      ok = text ? document.execCommand('insertText', false, text) : document.execCommand('delete', false);
+      // execCommand acts on whatever has focus: only use it on our element.
+      if (focused) {
+        document.execCommand('selectAll', false);
+        ok = text ? document.execCommand('insertText', false, text) : document.execCommand('delete', false);
+      }
     } catch {
       ok = false;
     }

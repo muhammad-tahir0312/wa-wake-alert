@@ -36,13 +36,13 @@
       const tick = () => {
         if (gen !== generation) return;
         const left = deadline - Date.now();
-        if (left > 0) timers.set(name, setTimeout(tick, Math.min(left, 5000)));
+        if (left > 0) timers.set(name, setTimeout(tick, left)); // fired early: re-check
         else {
           timers.delete(name);
           dispatch({ type: 'TIMER', name });
         }
       };
-      timers.set(name, setTimeout(tick, Math.min(ms, 5000)));
+      timers.set(name, setTimeout(tick, ms));
     }
 
     // While ringing: detect "answered" (duration timer) or "ended".

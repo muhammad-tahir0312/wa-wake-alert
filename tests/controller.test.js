@@ -178,6 +178,18 @@ describe('health watchdog', () => {
     expect(env.chrome.notifications.create).toHaveBeenCalledTimes(2);
     expect(env.chrome.notifications.create.mock.calls[1][1]).not.toHaveProperty('requireInteraction');
   });
+  it('clears the wake state when the wake tab was reloaded mid wake-up', async () => {
+    const env = setup({ responder: (_id, msg) => (msg.type === 'wake:start' ? { started: true } : { state: 'chats', hasChatList: true, waking: false }) });
+    await env.c.handleMessage({ type: 'ui:testWake' }, UI_SENDER);
+    expect(env.chrome._store().runtime.wake.active).toBe(true);
+    await env.c.checkHealth();
+    expect(env.chrome._store().runtime.wake).toMatchObject({ active: false, lastOutcome: 'tab-lost' });
+  });
+  it('accepts popup messages without sender URL (Safari) but not from tabs', async () => {
+    const env = setup();
+    expect(await env.c.handleMessage({ type: 'ui:getState' }, { id: 'test-extension-id' })).toHaveProperty('settings');
+    expect(await env.c.handleMessage({ type: 'ui:getState' }, { id: 'test-extension-id', tab: { id: 3 } })).toMatchObject({ ok: false });
+  });
   it('works without chrome.notifications (Safari)', async () => {
     const env = setup({ tabs: [] });
     delete env.chrome.notifications;
@@ -191,6 +203,7 @@ describe('background.js wiring', () => {
     vi.stubGlobal('chrome', chrome);
     await import('../extension/background.js');
     expect(chrome.runtime.onMessage.addListener).toHaveBeenCalledTimes(1);
+    expect(chrome.alarms.get).toHaveBeenCalled(); // ensureAlarm on every worker start
     expect(chrome.alarms.onAlarm.addListener).toHaveBeenCalledTimes(1);
     expect(chrome.runtime.onInstalled.addListener).toHaveBeenCalledTimes(1);
     vi.unstubAllGlobals();

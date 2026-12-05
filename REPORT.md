@@ -65,8 +65,8 @@ build step, no frameworks and no runtime dependencies.
 | Health watchdog (tab closed, QR, not responding) | Done |
 | Event log (200, no message text) and Test wake-up | Done |
 | Export/import JSON | Done |
-| Chrome / Brave | Done (load unpacked) |
-| Firefox | Done via a generated package (`npm run package`); not run in a real Firefox |
+| Chrome / Brave | Built for it (load unpacked); **never loaded in a browser** |
+| Firefox | Generated package (`npm run package`); **never loaded in Firefox** |
 | Safari | Code compatible; **packaging blocked** (needs a Mac and Xcode) |
 
 ## How to test
@@ -78,7 +78,7 @@ build step, no frameworks and no runtime dependencies.
 
 - `npm run lint`: 0 problems.
 - `npm run validate`: Manifest OK.
-- `npm test`: **11 files, 105 tests passed**. They cover settings and
+- `npm test`: **10 files, 108 tests passed**. They cover settings and
   migration, rules, the log, the escalation machine, the runner (fake
   timers), the detector and actions on synthetic fixtures, content-script
   wiring, the controller with mocked `chrome.*`, the manifest and packaging,
@@ -95,12 +95,33 @@ vitest 5.1.2, jsdom 31.0.1, eslint 10.16.0, @eslint/js 10.0.1, globals
 
 1. **Safari packaging**: `xcrun safari-web-extension-converter` needs macOS
    and Xcode. Exact steps are in docs/SAFARI.md.
-2. **No live testing on WhatsApp Web**, by design: the live tab must not be
+2. **The extension was never loaded in any browser** (not allowed in this
+   session). So these are all unverified: the browser accepting the
+   manifest and CSP, the service worker starting, popup and options
+   rendering, the badge and notifications. Only jsdom tests with mocked
+   `chrome.*` APIs were run.
+3. **CI status is unverified.** The workflow was pushed, but its run on
+   GitHub wasn't checked; only `git ls-remote` was used.
+4. **No live testing on WhatsApp Web**, by design: the live tab must not be
    touched. The selectors, whether the call UI is inline or in a popup
    window, and answered-call detection are **unverified on the real site**.
    The first real run (docs/TESTING.md, steps 0 and 2) is the critical check.
-3. Firefox wasn't run; only the package and manifest transform are tested.
-4. Not signed or published to any store.
+5. Firefox wasn't run; only the package and manifest transform are tested.
+6. Not signed or published to any store.
+
+## Late hardening (after review)
+
+- The watchdog clears a wake-up whose tab was reloaded partway through
+  (the tab reports `waking: false`), so later triggers aren't dropped as
+  "already waking".
+- The health alarm is re-checked on every service-worker start, not only on
+  install or browser start-up.
+- There is a 10 s settle window after the WhatsApp tab loads, so chats
+  synced late don't fire.
+- Timers re-arm with a single deadline `setTimeout` instead of a 5 s chain.
+- `execCommand` is used only when the intended element has focus.
+- Popup messages without a sender URL are accepted (Safari), but only when
+  they come from no tab.
 
 ## Security self-review
 

@@ -132,6 +132,16 @@ describe('tracker', () => {
     expect(t.updateIncoming(null)).toEqual([]);
     expect(t.updateIncoming(inc)).toHaveLength(1);
   });
+  it('records without firing during the settle window after load', () => {
+    let t = 1000;
+    const tr = detector.createTracker({ settleMs: 10000, now: () => t });
+    tr.update(detector.readRows());
+    setUnread('alice', 2, 'synced late');
+    expect(tr.update(detector.readRows())).toEqual([]);
+    t += 11000;
+    setUnread('alice', 3, 'new');
+    expect(tr.update(detector.readRows())).toHaveLength(1);
+  });
   it('remembers display names it has seen', () => {
     const t = detector.createTracker();
     t.update(detector.readRows());

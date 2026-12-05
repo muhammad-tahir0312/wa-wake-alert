@@ -5,6 +5,10 @@ import { createController, HEALTH_ALARM } from './lib/controller.js';
 
 const controller = createController(chrome);
 
+// Alarms are not guaranteed to survive browser updates/restarts: re-check
+// on every service-worker start.
+controller.ensureAlarm();
+
 chrome.runtime.onInstalled.addListener(() => {
   controller.init();
 });
