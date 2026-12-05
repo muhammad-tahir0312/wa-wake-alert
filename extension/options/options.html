@@ -8,120 +8,385 @@
   <link rel="stylesheet" href="options.css">
 </head>
 <body>
-  <main>
-    <header class="row spread">
-      <h1>WA Wake Alert settings</h1>
-      <label class="switch" for="armed">
-        <span id="armed-label">Disarmed</span>
-        <input type="checkbox" id="armed" role="switch">
-        <span class="track" aria-hidden="true"></span>
-      </label>
-    </header>
-    <p class="small muted">Unofficial tool, not affiliated with WhatsApp or Meta. Settings are saved automatically and stay on this computer.</p>
-    <p id="toast" class="toast small" role="status" aria-live="polite"></p>
-    <ul id="problems" class="plain small warn" aria-live="polite"></ul>
-
-    <datalist id="seen-chats"></datalist>
-
-    <section class="card" aria-labelledby="watched-h">
-      <h2 id="watched-h">1. Watched chats</h2>
-      <p class="small muted">Contacts or groups whose messages or calls should wake you. Names must match the chat name shown in WhatsApp Web. Suggestions come from chats the extension has seen in your chat list.</p>
-      <form id="add-form" class="row" autocomplete="off">
-        <label for="add-name" class="sr-only">Chat name</label>
-        <input type="text" id="add-name" list="seen-chats" placeholder="e.g. Alice (Manager)" maxlength="200" required>
-        <button type="submit" class="primary">Add</button>
-      </form>
-      <ul id="watched" class="plain watched"></ul>
-    </section>
-
-    <section class="card" aria-labelledby="target-h">
-      <h2 id="target-h">2. Wake target</h2>
-      <p class="small muted">The chat (for example your second number) that gets called or messaged from this WhatsApp Web session. Nobody else is ever contacted.</p>
-      <div class="grid">
-        <label for="target-name">Target chat name</label>
-        <input type="text" id="target-name" list="seen-chats" placeholder="e.g. My 2nd phone" maxlength="200">
-        <label for="target-action">Action</label>
-        <select id="target-action">
-          <option value="call">Voice call</option>
-          <option value="message">Send a message</option>
-          <option value="both">Message, then voice call</option>
-        </select>
-        <label for="target-message">Message text</label>
-        <textarea id="target-message" rows="2" maxlength="1000" aria-describedby="target-message-help"></textarea>
+  <a class="skip-link" href="#content">Skip to settings</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"><span data-icon="alarm"></span></span>
+        <div class="brand-text">
+          <h1>WA Wake Alert</h1>
+          <p class="xsmall muted">Settings</p>
+        </div>
       </div>
-      <p id="target-message-help" class="small muted">{contact} is replaced by the watched chat's name. Message contents of incoming chats are never copied.</p>
-    </section>
-
-    <section class="card" aria-labelledby="esc-h">
-      <h2 id="esc-h">3. Escalation</h2>
-      <div class="grid">
-        <label for="esc-attempts">Call attempts</label>
-        <input type="number" id="esc-attempts" min="1" max="20" step="1">
-        <label for="esc-gap">Gap between attempts (seconds)</label>
-        <input type="number" id="esc-gap" min="10" max="900" step="5">
-        <label for="esc-ring">Ring time per attempt (seconds)</label>
-        <input type="number" id="esc-ring" min="10" max="120" step="5">
+      <span id="health-pill" class="pill topbar-pill" data-tone="info"><span id="health" class="pill-text">Checking WhatsApp</span></span>
+      <div class="arm-control" id="arm-control" data-state="off">
+        <label class="switch switch-lg" for="armed">
+          <span id="armed-label" class="switch-text">Disarmed</span>
+          <input type="checkbox" id="armed" role="switch" aria-describedby="armed-help">
+          <span class="track" aria-hidden="true"></span>
+        </label>
+        <span id="armed-help" class="sr-only">Arm to start watching WhatsApp Web for your chosen chats.</span>
       </div>
-      <p class="small muted">Calling stops as soon as a call is answered (the call timer appears) or you press Stop.</p>
-    </section>
+    </div>
+  </header>
 
-    <section class="card" aria-labelledby="alerts-h">
-      <h2 id="alerts-h">4. Filters and alerts</h2>
-      <div class="grid">
-        <label for="cooldown">Cooldown per chat (minutes, 0 = off)</label>
-        <input type="number" id="cooldown" min="0" max="1440" step="1">
-        <label for="sched-enabled">Only during active hours</label>
-        <span class="row"><input type="checkbox" id="sched-enabled">
-          <label for="sched-start" class="sr-only">From</label><input type="time" id="sched-start">
-          <span aria-hidden="true">to</span>
-          <label for="sched-end" class="sr-only">Until</label><input type="time" id="sched-end"></span>
-        <label for="alert-notify">Desktop notification</label>
-        <input type="checkbox" id="alert-notify">
-        <label for="alert-sound">Alarm sound in the WhatsApp tab</label>
-        <span class="row"><input type="checkbox" id="alert-sound">
-          <label for="alert-sound-secs" class="small">for</label>
-          <input type="number" id="alert-sound-secs" min="0" max="300" step="5"> <span class="small">seconds</span></span>
-        <label for="watchdog">Health watchdog (every minute)</label>
-        <input type="checkbox" id="watchdog">
-      </div>
-      <p class="small muted">Active hours wrap past midnight (23:00 to 08:00 works). Same start and end means all day. The watchdog notifies you if WhatsApp Web is closed, logged out or not responding while armed.</p>
-    </section>
+  <div class="shell">
+    <nav class="sidenav" aria-label="Settings sections">
+      <ul class="plain">
+        <li><a href="#sec-watched"><span data-icon="users" class="icon-sm"></span>Watched chats</a></li>
+        <li><a href="#sec-target"><span data-icon="target" class="icon-sm"></span>Wake target</a></li>
+        <li><a href="#sec-escalation"><span data-icon="trending" class="icon-sm"></span>Escalation</a></li>
+        <li><a href="#sec-schedule"><span data-icon="moon" class="icon-sm"></span>Active hours</a></li>
+        <li><a href="#sec-alerts"><span data-icon="bell" class="icon-sm"></span>Alerts</a></li>
+        <li><a href="#sec-log"><span data-icon="list" class="icon-sm"></span>Event log</a></li>
+        <li><a href="#sec-diagnostics"><span data-icon="activity" class="icon-sm"></span>Diagnostics</a></li>
+        <li><a href="#sec-backup"><span data-icon="archive" class="icon-sm"></span>Backup</a></li>
+      </ul>
+      <p class="nav-note xsmall">
+        <span data-icon="check-circle" class="icon-xs"></span>Changes save automatically and stay on this computer.
+      </p>
+    </nav>
 
-    <section class="card" aria-labelledby="log-h">
-      <div class="row spread">
-        <h2 id="log-h">Event log</h2>
-        <span class="row"><button type="button" id="test">Test wake-up</button><button type="button" id="clear-log">Clear log</button></span>
+    <main id="content" class="content" tabindex="-1">
+      <div id="problems-box" class="callout callout-warn" hidden>
+        <span data-icon="alert"></span>
+        <div class="callout-body">
+          <p class="callout-title">Before the alert can wake you</p>
+          <ul id="problems"></ul>
+        </div>
       </div>
-      <p class="small muted">Last 200 events. Only chat names, event types and times are stored, never message text.</p>
-      <ul id="log" class="plain log"></ul>
-    </section>
 
-    <section class="card" aria-labelledby="backup-h">
-      <h2 id="backup-h">Backup</h2>
-      <p class="small muted">Export or import settings as JSON. The log and seen chat names are not included.</p>
-      <div class="row">
-        <button type="button" id="export">Export settings</button>
-        <label class="button-like" for="import-file">Import settings
-          <input type="file" id="import-file" accept="application/json,.json" class="sr-only"></label>
-      </div>
-      <details>
-        <summary>Show settings JSON (copy/paste)</summary>
-        <label for="json" class="sr-only">Settings JSON</label>
-        <textarea id="json" rows="8" spellcheck="false"></textarea>
-        <button type="button" id="import-text">Import from text</button>
-      </details>
-    </section>
+      <!-- Watched chats -->
+      <section id="sec-watched" class="card section" aria-labelledby="watched-h">
+        <div class="card-header">
+          <span class="card-icon" aria-hidden="true"><span data-icon="users"></span></span>
+          <div class="grow">
+            <h2 id="watched-h" class="card-title">Watched chats</h2>
+            <p class="card-desc">Contacts or groups whose messages or calls should wake you.</p>
+          </div>
+          <span id="watched-count" class="badge">0</span>
+        </div>
 
-    <section class="card" aria-labelledby="diag-h">
-      <h2 id="diag-h">Diagnostics</h2>
-      <p class="small muted">Checks which WhatsApp Web selectors currently resolve in your open WhatsApp tab (read-only). Useful after a WhatsApp update.</p>
-      <div class="row">
-        <button type="button" id="selectors">Selector check</button>
-        <button type="button" id="clear-seen">Forget seen chat names</button>
-      </div>
-      <ul id="selector-report" class="plain small mono"></ul>
-    </section>
-  </main>
+        <form id="add-form" class="add-form" autocomplete="off" novalidate>
+          <label for="add-name" class="field-label">Add a chat</label>
+          <div class="add-row">
+            <div class="input-icon grow">
+              <span data-icon="search" class="icon-sm"></span>
+              <input type="text" id="add-name" class="input" list="seen-chats" placeholder="e.g. Alice (Manager)" maxlength="200" aria-describedby="add-help add-error">
+            </div>
+            <button type="submit" class="btn btn-primary"><span data-icon="plus" class="icon-sm"></span>Add chat</button>
+          </div>
+          <p id="add-error" class="error-msg" hidden></p>
+          <p id="add-help" class="help">Type the name exactly as WhatsApp Web shows it. Suggestions come from chats seen in your chat list.</p>
+        </form>
+
+        <ul id="watched" class="watched-list plain" aria-label="Watched chats"></ul>
+      </section>
+
+      <!-- Wake target -->
+      <section id="sec-target" class="card section" aria-labelledby="target-h">
+        <div class="card-header">
+          <span class="card-icon" aria-hidden="true"><span data-icon="target"></span></span>
+          <div class="grow">
+            <h2 id="target-h" class="card-title">Wake target and action</h2>
+            <p class="card-desc">Who gets contacted from this WhatsApp Web session to wake you. Nobody else is ever contacted.</p>
+          </div>
+        </div>
+
+        <div class="form-stack">
+          <div class="field">
+            <label for="target-name" class="field-label">Wake target chat</label>
+            <input type="text" id="target-name" class="input input-md" list="seen-chats" placeholder="e.g. My 2nd phone" maxlength="200" aria-describedby="target-help target-error">
+            <p id="target-error" class="error-msg" hidden></p>
+            <p id="target-help" class="help">Usually your other phone number, saved as a contact. It must match one chat exactly.</p>
+          </div>
+
+          <fieldset id="target-action" class="field" aria-describedby="action-help">
+            <legend class="field-label">Action</legend>
+            <div class="segmented">
+              <label for="action-call"><input type="radio" name="target-action" id="action-call" value="call"><span data-icon="phone" class="icon-sm"></span>Call</label>
+              <label for="action-message"><input type="radio" name="target-action" id="action-message" value="message"><span data-icon="message" class="icon-sm"></span>Message</label>
+              <label for="action-both"><input type="radio" name="target-action" id="action-both" value="both"><span data-icon="layers" class="icon-sm"></span>Both</label>
+            </div>
+            <p id="action-help" class="help"></p>
+          </fieldset>
+
+          <div id="message-field" class="field">
+            <label for="target-message" class="field-label">Message text</label>
+            <textarea id="target-message" class="textarea input-md" rows="2" maxlength="1000" aria-describedby="target-message-help message-preview"></textarea>
+            <p id="target-message-help" class="help"><code>{contact}</code> is replaced by the watched chat's name. Incoming message text is never copied.</p>
+            <p id="message-preview" class="preview"></p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Escalation -->
+      <section id="sec-escalation" class="card section" aria-labelledby="esc-h">
+        <div class="card-header">
+          <span class="card-icon" aria-hidden="true"><span data-icon="trending"></span></span>
+          <div class="grow">
+            <h2 id="esc-h" class="card-title">Escalation</h2>
+            <p class="card-desc">How hard it tries to reach you. Calling stops as soon as a call is answered or you press Stop.</p>
+          </div>
+        </div>
+
+        <div class="num-grid">
+          <div class="field">
+            <label for="esc-attempts" class="field-label">Call attempts</label>
+            <div class="stepper">
+              <button type="button" data-step="-1" aria-label="Fewer attempts"><span data-icon="minus" class="icon-sm"></span></button>
+              <span class="stepper-value"><input type="number" id="esc-attempts" min="1" max="20" step="1" inputmode="numeric" aria-describedby="esc-attempts-help esc-attempts-msg"><span class="unit">calls</span></span>
+              <button type="button" data-step="1" aria-label="More attempts"><span data-icon="plus" class="icon-sm"></span></button>
+            </div>
+            <p id="esc-attempts-msg" class="error-msg" hidden></p>
+            <p id="esc-attempts-help" class="help">1 to 20. Default 4.</p>
+          </div>
+          <div class="field">
+            <label for="esc-gap" class="field-label">Gap between attempts</label>
+            <div class="stepper">
+              <button type="button" data-step="-1" aria-label="Shorter gap"><span data-icon="minus" class="icon-sm"></span></button>
+              <span class="stepper-value"><input type="number" id="esc-gap" min="10" max="900" step="5" inputmode="numeric" aria-describedby="esc-gap-help esc-gap-msg"><span class="unit">sec</span></span>
+              <button type="button" data-step="1" aria-label="Longer gap"><span data-icon="plus" class="icon-sm"></span></button>
+            </div>
+            <p id="esc-gap-msg" class="error-msg" hidden></p>
+            <p id="esc-gap-help" class="help">10 to 900 seconds. Default 60.</p>
+          </div>
+          <div class="field">
+            <label for="esc-ring" class="field-label">Ring time per attempt</label>
+            <div class="stepper">
+              <button type="button" data-step="-1" aria-label="Shorter ring time"><span data-icon="minus" class="icon-sm"></span></button>
+              <span class="stepper-value"><input type="number" id="esc-ring" min="10" max="120" step="5" inputmode="numeric" aria-describedby="esc-ring-help esc-ring-msg"><span class="unit">sec</span></span>
+              <button type="button" data-step="1" aria-label="Longer ring time"><span data-icon="plus" class="icon-sm"></span></button>
+            </div>
+            <p id="esc-ring-msg" class="error-msg" hidden></p>
+            <p id="esc-ring-help" class="help">10 to 120 seconds. Default 45.</p>
+          </div>
+        </div>
+        <div class="callout callout-info esc-summary">
+          <span data-icon="clock"></span>
+          <p id="esc-summary" class="callout-body"></p>
+        </div>
+      </section>
+
+      <!-- Active hours and cooldown -->
+      <section id="sec-schedule" class="card section" aria-labelledby="sched-h">
+        <div class="card-header">
+          <span class="card-icon" aria-hidden="true"><span data-icon="moon"></span></span>
+          <div class="grow">
+            <h2 id="sched-h" class="card-title">Active hours and cooldown</h2>
+            <p class="card-desc">Limit when the alert may wake you, and how often.</p>
+          </div>
+        </div>
+
+        <div class="settings-list">
+          <div class="setting">
+            <div class="setting-text">
+              <span class="setting-title" id="sched-title">Only during active hours</span>
+              <span class="help" id="sched-help">Outside these hours, activity is logged but nobody is called. The window can wrap past midnight.</span>
+            </div>
+            <div class="setting-control">
+              <label class="switch" for="sched-enabled">
+                <input type="checkbox" id="sched-enabled" role="switch" aria-labelledby="sched-title" aria-describedby="sched-help">
+                <span class="track" aria-hidden="true"></span>
+              </label>
+            </div>
+          </div>
+          <div class="setting setting-sub" id="sched-times">
+            <div class="time-row">
+              <div class="field">
+                <label for="sched-start" class="field-label small">From</label>
+                <input type="time" id="sched-start" class="input">
+              </div>
+              <span class="time-sep" aria-hidden="true">to</span>
+              <div class="field">
+                <label for="sched-end" class="field-label small">Until</label>
+                <input type="time" id="sched-end" class="input">
+              </div>
+              <p id="sched-summary" class="badge badge-accent sched-summary" aria-live="polite"></p>
+            </div>
+          </div>
+          <div class="setting">
+            <div class="setting-text">
+              <label class="setting-title" for="cooldown">Cooldown per chat</label>
+              <span class="help" id="cooldown-help">After a wake-up, the same chat can't trigger another for this long. 0 turns it off.</span>
+              <p id="cooldown-msg" class="error-msg" hidden></p>
+            </div>
+            <div class="setting-control">
+              <div class="stepper">
+                <button type="button" data-step="-1" aria-label="Shorter cooldown"><span data-icon="minus" class="icon-sm"></span></button>
+                <span class="stepper-value"><input type="number" id="cooldown" min="0" max="1440" step="1" inputmode="numeric" aria-describedby="cooldown-help cooldown-msg"><span class="unit">min</span></span>
+                <button type="button" data-step="1" aria-label="Longer cooldown"><span data-icon="plus" class="icon-sm"></span></button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Alerts -->
+      <section id="sec-alerts" class="card section" aria-labelledby="alerts-h">
+        <div class="card-header">
+          <span class="card-icon" aria-hidden="true"><span data-icon="bell"></span></span>
+          <div class="grow">
+            <h2 id="alerts-h" class="card-title">Alerts</h2>
+            <p class="card-desc">Extra signals on this computer, on top of the call or message.</p>
+          </div>
+        </div>
+        <div class="settings-list">
+          <div class="setting">
+            <div class="setting-text">
+              <span class="setting-title" id="notify-title">Desktop notification</span>
+              <span class="help" id="notify-help">Shows "WAKE UP" with the chat's name. Not available in Safari.</span>
+            </div>
+            <div class="setting-control">
+              <label class="switch" for="alert-notify">
+                <input type="checkbox" id="alert-notify" role="switch" aria-labelledby="notify-title" aria-describedby="notify-help">
+                <span class="track" aria-hidden="true"></span>
+              </label>
+            </div>
+          </div>
+          <div class="setting">
+            <div class="setting-text">
+              <span class="setting-title" id="sound-title">Alarm sound</span>
+              <span class="help" id="sound-help">A loud siren in the WhatsApp tab. Click the tab once after opening it so the browser allows sound.</span>
+              <div class="sound-secs">
+                <label for="alert-sound-secs" class="small">Play for</label>
+                <div class="stepper">
+                  <button type="button" data-step="-1" aria-label="Shorter sound"><span data-icon="minus" class="icon-sm"></span></button>
+                  <span class="stepper-value"><input type="number" id="alert-sound-secs" min="0" max="300" step="5" inputmode="numeric" aria-describedby="alert-sound-secs-msg"><span class="unit">sec</span></span>
+                  <button type="button" data-step="1" aria-label="Longer sound"><span data-icon="plus" class="icon-sm"></span></button>
+                </div>
+                <p id="alert-sound-secs-msg" class="error-msg" hidden></p>
+              </div>
+            </div>
+            <div class="setting-control">
+              <label class="switch" for="alert-sound">
+                <input type="checkbox" id="alert-sound" role="switch" aria-labelledby="sound-title" aria-describedby="sound-help">
+                <span class="track" aria-hidden="true"></span>
+              </label>
+            </div>
+          </div>
+          <div class="setting">
+            <div class="setting-text">
+              <span class="setting-title" id="watchdog-title">Health watchdog</span>
+              <span class="help" id="watchdog-help">Checks every minute while armed. Notifies you if WhatsApp Web is closed, logged out or not responding.</span>
+            </div>
+            <div class="setting-control">
+              <label class="switch" for="watchdog">
+                <input type="checkbox" id="watchdog" role="switch" aria-labelledby="watchdog-title" aria-describedby="watchdog-help">
+                <span class="track" aria-hidden="true"></span>
+              </label>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Event log -->
+      <section id="sec-log" class="card section" aria-labelledby="log-h">
+        <div class="card-header">
+          <span class="card-icon" aria-hidden="true"><span data-icon="list"></span></span>
+          <div class="grow">
+            <h2 id="log-h" class="card-title">Event log</h2>
+            <p class="card-desc">The last 200 events. Only chat names, event types and times are stored, never message text.</p>
+          </div>
+        </div>
+        <div class="log-toolbar">
+          <fieldset class="segmented segmented-sm" aria-label="Show events">
+            <label for="filter-all"><input type="radio" name="log-filter" id="filter-all" value="all" checked>All</label>
+            <label for="filter-wake"><input type="radio" name="log-filter" id="filter-wake" value="wake">Wake-ups</label>
+            <label for="filter-problems"><input type="radio" name="log-filter" id="filter-problems" value="problems">Problems</label>
+            <label for="filter-activity"><input type="radio" name="log-filter" id="filter-activity" value="activity">Activity</label>
+          </fieldset>
+          <button type="button" id="clear-log" class="btn btn-ghost btn-sm"><span data-icon="trash" class="icon-sm"></span>Clear log</button>
+        </div>
+        <div class="log-scroll" tabindex="0" aria-label="Event list">
+          <ul id="log" class="events"></ul>
+        </div>
+      </section>
+
+      <!-- Diagnostics -->
+      <section id="sec-diagnostics" class="card section" aria-labelledby="diag-h">
+        <div class="card-header">
+          <span class="card-icon" aria-hidden="true"><span data-icon="activity"></span></span>
+          <div class="grow">
+            <h2 id="diag-h" class="card-title">Diagnostics</h2>
+            <p class="card-desc">Check that everything works, especially after a WhatsApp update.</p>
+          </div>
+        </div>
+        <div class="settings-list">
+          <div class="setting">
+            <div class="setting-text">
+              <span class="setting-title">Test wake-up</span>
+              <span class="help">Really calls or messages your wake target now, using your current settings. Click twice to confirm.</span>
+              <p id="test-hint" class="note-msg" hidden></p>
+            </div>
+            <div class="setting-control">
+              <button type="button" id="test" class="btn btn-secondary"><span data-icon="zap" class="icon-sm"></span><span id="test-label">Test wake-up</span></button>
+            </div>
+          </div>
+          <div class="setting setting-block">
+            <div class="setting-row">
+              <div class="setting-text">
+                <span class="setting-title">Selector check</span>
+                <span class="help">Read-only. Shows which parts of WhatsApp Web the extension can find in your open tab.</span>
+              </div>
+              <div class="setting-control">
+                <button type="button" id="selectors" class="btn btn-secondary"><span data-icon="search" class="icon-sm"></span>Run check</button>
+              </div>
+            </div>
+            <div id="selector-result" class="selector-result" hidden>
+              <p id="selector-summary" class="selector-summary" aria-live="polite"></p>
+              <ul id="selector-report" class="selector-list plain"></ul>
+              <p class="help">Call buttons and the incoming-call items only appear on certain screens, so "not found" there is normal.</p>
+            </div>
+          </div>
+          <div class="setting">
+            <div class="setting-text">
+              <span class="setting-title">Seen chat names</span>
+              <span class="help" id="seen-help">Used only for name suggestions.</span>
+            </div>
+            <div class="setting-control">
+              <button type="button" id="clear-seen" class="btn btn-secondary">Forget names</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Backup -->
+      <section id="sec-backup" class="card section" aria-labelledby="backup-h">
+        <div class="card-header">
+          <span class="card-icon" aria-hidden="true"><span data-icon="archive"></span></span>
+          <div class="grow">
+            <h2 id="backup-h" class="card-title">Backup</h2>
+            <p class="card-desc">Export or import settings as a JSON file. The event log and seen chat names are not included. Importing never arms the alert.</p>
+          </div>
+        </div>
+        <div class="row backup-actions">
+          <button type="button" id="export" class="btn btn-secondary"><span data-icon="download" class="icon-sm"></span>Export settings</button>
+          <label class="btn btn-secondary file-btn" for="import-file"><span data-icon="upload" class="icon-sm"></span>Import from file
+            <input type="file" id="import-file" accept="application/json,.json" class="sr-only"></label>
+        </div>
+        <details class="json-details">
+          <summary><span data-icon="code" class="icon-sm"></span>Copy or paste settings as text</summary>
+          <div class="json-body">
+            <label for="json" class="field-label small">Settings JSON</label>
+            <textarea id="json" class="textarea mono" rows="8" spellcheck="false"></textarea>
+            <div class="row">
+              <button type="button" id="import-text" class="btn btn-secondary btn-sm">Import from text</button>
+            </div>
+          </div>
+        </details>
+      </section>
+
+      <footer class="page-footer xsmall">
+        Unofficial tool, not affiliated with WhatsApp or Meta. Everything stays on this computer; the extension makes no network requests.
+      </footer>
+    </main>
+  </div>
+
+  <datalist id="seen-chats"></datalist>
+  <div class="toast-region" role="status" aria-live="polite">
+    <div class="toast" hidden><span id="toast"></span></div>
+  </div>
   <script type="module" src="options.js"></script>
 </body>
 </html>

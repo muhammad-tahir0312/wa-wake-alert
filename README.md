@@ -51,6 +51,22 @@ but Safari needs a Mac to wrap it in an app (see
 - **Selector check** (diagnostics): shows which WhatsApp Web selectors
   currently match in your tab, which helps after a WhatsApp update.
 
+## Screenshots
+
+The popup (armed, and while a wake-up is running) and the settings page, in
+light and dark themes. All names are placeholders.
+
+<p>
+  <img src="docs/screenshots/popup-armed-light.png" alt="Popup: armed, WhatsApp Web logged in, watching 3 chats, recent activity" width="300">
+  <img src="docs/screenshots/popup-waking-dark.png" alt="Popup in dark theme during a wake-up, with a large Stop button" width="300">
+</p>
+
+<img src="docs/screenshots/options-top-light.png" alt="Settings page with side navigation, watched chats, wake target, escalation, alerts and diagnostics" width="760">
+
+More in [docs/screenshots/](docs/screenshots/): first-run states, a missing
+WhatsApp tab, dark theme and a narrow window. Regenerate them with
+`npm run screenshots` (headless Chromium, throwaway profile, no websites).
+
 ## How it works
 
 The content script runs only on `https://web.whatsapp.com/*`. A throttled
@@ -197,7 +213,7 @@ has a list of CSS selectors that are tried in order.
 4. If the structure changed, update the synthetic fixtures in
    `tests/fixtures/`, then run `npm test`.
 5. Reload the extension in `chrome://extensions`, reload the WhatsApp tab, and
-   use **Settings > Diagnostics > Selector check** and **Test wake-up**.
+   use **Settings > Diagnostics > Selector check > Run check** and **Test wake-up**.
 
 ## Development
 
@@ -208,6 +224,7 @@ npm test            # vitest + jsdom: logic, DOM fixtures, mocked chrome.* APIs
 npm run validate    # manifest + forbidden-pattern checks
 npm run smoke       # headless Chromium: loads the extension, checks the popup,
                     # options page and service worker (skips without a browser)
+npm run screenshots # headless Chromium: writes docs/screenshots/*.png
 npm run package     # dist/*-chrome.zip and dist/*-firefox.zip
 npm run icons       # regenerate icons (Node built-ins only)
 ```
@@ -221,7 +238,11 @@ Layout:
   `detector.js`, `actions.js`, `escalation.js` (a pure state machine),
   `wake.js` (the runner), `alarm.js` and `main.js`.
 - `extension/popup/`, `extension/options/`, `extension/ui/`: the UI, with no
-  frameworks and nothing loaded from a CDN.
+  frameworks and nothing loaded from a CDN. `ui/base.css` is the design
+  system (tokens for color, spacing, radius, shadow and type; light and dark
+  themes; buttons, switch, segmented control, stepper, chip, card, pill,
+  toast, empty state). `ui/icons.js` holds a small hand-drawn SVG icon set
+  built with DOM APIs, and `ui/dom.js` the shared helpers and components.
 
 ## License
 

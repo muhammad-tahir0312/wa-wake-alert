@@ -12,7 +12,8 @@
     "check": "npm run lint && npm run validate && npm test",
     "package": "node scripts/validate-manifest.mjs && node scripts/package.mjs",
     "icons": "node scripts/make-icons.mjs",
-    "smoke": "node scripts/smoke.mjs"
+    "smoke": "node scripts/smoke.mjs",
+    "screenshots": "node scripts/screenshots.mjs"
   },
   "engines": {
     "node": ">=22"

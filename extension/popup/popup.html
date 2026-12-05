@@ -8,42 +8,102 @@
   <link rel="stylesheet" href="popup.css">
 </head>
 <body>
-  <main>
-    <header class="row spread">
-      <h1>WA Wake Alert</h1>
-      <label class="switch" for="armed">
-        <span id="armed-label">Disarmed</span>
-        <input type="checkbox" id="armed" role="switch" aria-describedby="armed-help">
-        <span class="track" aria-hidden="true"></span>
-      </label>
+  <main class="popup">
+    <header class="pp-header">
+      <span class="brand-mark" aria-hidden="true"><span data-icon="alarm"></span></span>
+      <div class="brand-text">
+        <h1>WA Wake Alert</h1>
+        <p class="xsmall muted">Unofficial WhatsApp Web watcher</p>
+      </div>
     </header>
-    <p id="armed-help" class="sr-only">Arm to start watching WhatsApp Web for your chosen contacts.</p>
 
-    <section id="wake-card" class="card wake" hidden aria-live="assertive">
-      <h2>Waking you up</h2>
-      <p id="wake-status"></p>
-      <button id="stop" class="danger big" type="button">Stop</button>
+    <section id="wake-card" class="wake-card" hidden aria-labelledby="wake-title">
+      <div class="wake-head">
+        <span class="wake-icon" aria-hidden="true"><span data-icon="bell" class="icon-lg"></span></span>
+        <div class="wake-text" role="status" aria-live="assertive">
+          <h2 id="wake-title">Waking you up</h2>
+          <p id="wake-status"></p>
+        </div>
+      </div>
+      <div id="wake-progress" class="wake-progress" role="progressbar" aria-label="Call attempts" aria-valuemin="0" aria-valuemax="1" aria-valuenow="0">
+        <span id="wake-bar" class="wake-bar"></span>
+      </div>
+      <button id="stop" class="btn btn-danger btn-lg btn-block" type="button"><span data-icon="stop"></span>Stop wake-up</button>
     </section>
 
-    <section class="card" aria-labelledby="status-h">
-      <h2 id="status-h" class="sr-only">Status</h2>
-      <p class="row spread"><span id="health">Checking</span>
-        <button id="open-wa" type="button" class="small">Open WhatsApp</button></p>
-      <p class="small muted" id="summary"></p>
-      <ul id="problems" class="plain small warn"></ul>
+    <section id="arm-card" class="arm-card" data-state="off" aria-label="Alert status">
+      <div class="arm-row">
+        <div class="arm-text">
+          <p class="arm-state"><span class="arm-dot" aria-hidden="true"></span><span id="armed-label">Disarmed</span></p>
+          <p id="armed-help" class="small arm-help">Turn on to start watching WhatsApp Web.</p>
+        </div>
+        <label class="switch switch-lg" for="armed">
+          <input type="checkbox" id="armed" role="switch" aria-labelledby="armed-label" aria-describedby="armed-help">
+          <span class="track" aria-hidden="true"></span>
+        </label>
+      </div>
+      <div class="health-row">
+        <span id="health-pill" class="pill" data-tone="info"><span id="health" class="pill-text">Checking WhatsApp</span></span>
+      </div>
+      <div class="health-foot">
+        <p id="health-hint" class="xsmall health-hint"></p>
+        <button id="open-wa" type="button" class="btn btn-ghost btn-sm"><span id="open-wa-label">Open</span><span data-icon="external" class="icon-xs"></span></button>
+      </div>
     </section>
 
-    <div class="row actions">
-      <button id="test" type="button">Test wake-up</button>
-      <button id="options" type="button" class="primary">Settings</button>
+    <section id="setup-card" class="card setup-card" hidden aria-labelledby="setup-h">
+      <h2 id="setup-h">Finish setting up</h2>
+      <p class="small muted">Two quick steps before the alert can wake you.</p>
+      <ol class="checklist">
+        <li id="step-watch"><span class="step-mark" aria-hidden="true"></span><span class="step-text">Add a chat to watch<span class="step-sub">for example "Alice (Manager)"</span></span><span class="sr-only step-sr"></span></li>
+        <li id="step-target"><span class="step-mark" aria-hidden="true"></span><span class="step-text">Choose who to wake<span class="step-sub">for example "My 2nd phone"</span></span><span class="sr-only step-sr"></span></li>
+      </ol>
+      <button id="setup-open" type="button" class="btn btn-primary btn-block">Open settings<span data-icon="chevron-right" class="icon-sm"></span></button>
+    </section>
+
+    <section id="summary-card" class="card summary-card" aria-label="Configuration">
+      <dl id="summary" class="summary">
+        <div class="summary-item">
+          <dt><span data-icon="users" class="icon-xs"></span>Watching</dt>
+          <dd id="sum-watched">0 chats</dd>
+        </div>
+        <div class="summary-item">
+          <dt><span data-icon="target" class="icon-xs"></span>Wake target</dt>
+          <dd id="sum-target" class="truncate">Not set</dd>
+        </div>
+        <div class="summary-item">
+          <dt><span data-icon="phone" class="icon-xs"></span>Action</dt>
+          <dd id="sum-action">Call</dd>
+        </div>
+      </dl>
+    </section>
+
+    <div id="problems-box" class="callout callout-warn" hidden>
+      <span data-icon="alert"></span>
+      <div class="callout-body">
+        <p class="callout-title">Needs attention</p>
+        <ul id="problems"></ul>
+      </div>
     </div>
-    <p id="toast" class="toast small" role="status" aria-live="polite"></p>
 
-    <section aria-labelledby="log-h">
-      <h2 id="log-h">Recent events</h2>
-      <ul id="log" class="plain log"></ul>
+    <div class="actions">
+      <button id="test" type="button" class="btn btn-secondary"><span data-icon="zap" class="icon-sm"></span><span id="test-label">Test wake-up</span></button>
+      <button id="options" type="button" class="btn btn-secondary"><span data-icon="sliders" class="icon-sm"></span>Settings</button>
+    </div>
+    <p id="test-hint" class="xsmall test-hint" hidden></p>
+
+    <section id="events-card" class="card events-card" aria-labelledby="log-h">
+      <div class="events-head">
+        <h2 id="log-h">Recent activity</h2>
+        <button id="see-all" type="button" class="btn btn-ghost btn-sm">See all</button>
+      </div>
+      <ul id="log" class="events"></ul>
     </section>
   </main>
+
+  <div class="toast-region" role="status" aria-live="polite">
+    <div class="toast" hidden><span id="toast"></span></div>
+  </div>
   <script type="module" src="popup.js"></script>
 </body>
 </html>
