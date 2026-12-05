@@ -128,6 +128,31 @@ describe('actions', () => {
     expect(actions.hangUp()).toEqual({ ok: false, code: 'incoming-call-present' });
     expect(clicked).toBe(false);
   });
+  it('does not hang up when only an unrecognised incoming-call UI with Accept/Decline is shown', () => {
+    // The incoming-call container selectors no longer match, but the
+    // Decline button uses the same icon as "End call".
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      '<div class="new-call-ui"><button aria-label="Decline"><span data-icon="call-end"></span></button><button aria-label="Accept"><span data-icon="call-accept"></span></button></div>',
+    );
+    let clicked = false;
+    document.querySelectorAll('.new-call-ui button').forEach((b) => b.addEventListener('click', () => (clicked = true)));
+    expect(actions.hangUp()).toEqual({ ok: false, code: 'incoming-call-present' });
+    expect(clicked).toBe(false);
+  });
+  it('only uses call buttons inside the open chat header', async () => {
+    const sim = simulateWhatsApp();
+    document.querySelector('#main header [aria-label="Voice call"]').remove();
+    // A call button elsewhere on the page (e.g. a calls list for someone else).
+    const other = document.createElement('button');
+    other.setAttribute('aria-label', 'Voice call');
+    let otherClicked = false;
+    other.addEventListener('click', () => (otherClicked = true));
+    document.body.prepend(other);
+    await expect(actions.placeVoiceCall('My 2nd phone')).rejects.toMatchObject({ code: 'no-call-button' });
+    expect(otherClicked).toBe(false);
+    expect(sim.calls).toEqual([]);
+  });
   it('waits for an incoming call to end before calling out', async () => {
     const sim = simulateWhatsApp();
     actions.TIMEOUTS.incomingClear = 300;

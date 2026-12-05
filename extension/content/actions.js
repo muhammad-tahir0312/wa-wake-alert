@@ -162,10 +162,14 @@
     }
     await openChat(name);
     assertTargetOpen(name, signal);
+    // Only ever look inside the open chat's header (just verified to be the
+    // target). A page-wide search could find a call button that belongs to
+    // someone else, e.g. in a calls list or another panel.
     const header = q('openChatHeader');
-    let btn = q('voiceCallButton', header) || q('voiceCallButton');
+    if (!header) throw new ActionError('wrong-chat', 'Chat header not found; aborting');
+    let btn = q('voiceCallButton', header);
     if (!btn) {
-      const menu = q('callMenuButton', header) || q('callMenuButton');
+      const menu = q('callMenuButton', header);
       if (!menu) throw new ActionError('no-call-button', 'Voice call button not found (calling may be unavailable in this browser)');
       assertTargetOpen(name, signal);
       click(menu);
@@ -180,7 +184,10 @@
 
   /** End OUR outgoing call. Never touches an incoming call. */
   function hangUp() {
-    if (NS.detector.readIncomingCall()) return { ok: false, code: 'incoming-call-present' };
+    // Never risk clicking "Decline": refuse if an incoming-call UI is visible,
+    // or if any "Accept call" control exists (in case the incoming-call
+    // container selectors no longer match the live page).
+    if (NS.detector.readIncomingCall() || q('incomingCallAccept')) return { ok: false, code: 'incoming-call-present' };
     const incomingBox = q('incomingCall');
     const btn = qa('endCallButton').find((b) => !(incomingBox && incomingBox.contains(b)));
     if (!btn) return { ok: false, code: 'no-end-button' };
