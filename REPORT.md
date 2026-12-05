@@ -126,7 +126,7 @@ build step, no frameworks and no runtime dependencies.
 
 - `npm run lint`: 0 problems.
 - `npm run validate`: Manifest OK.
-- `npm test`: **10 files, 108 tests passed**. They cover settings and
+- `npm test` (at the first build): **10 files, 108 tests passed** (134 now; see the status table at the top). They cover settings and
   migration, rules, the log, the escalation machine, the runner (fake
   timers), the detector and actions on synthetic fixtures, content-script
   wiring, the controller with mocked `chrome.*`, the manifest and packaging,
