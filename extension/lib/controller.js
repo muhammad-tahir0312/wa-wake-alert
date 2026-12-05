@@ -89,9 +89,15 @@ export function createController(api, opts = {}) {
       color = '#cf222e';
       title = 'WA Wake Alert: waking you up';
     }
-    await action.setBadgeText({ text });
-    await action.setBadgeBackgroundColor({ color });
-    if (action.setTitle) await action.setTitle({ title });
+    // Best effort: a badge failure must never fail the caller (e.g. a
+    // wake-up that has already started).
+    try {
+      await action.setBadgeText({ text });
+      if (action.setBadgeBackgroundColor) await action.setBadgeBackgroundColor({ color });
+      if (action.setTitle) await action.setTitle({ title });
+    } catch {
+      // ignore
+    }
   }
 
   // ---- Notifications (absent in Safari: guarded) -------------------------
@@ -283,23 +289,26 @@ export function createController(api, opts = {}) {
 
   async function checkHealth() {
     const { settings, runtime } = await load();
-    // Clear a wake-up whose tab vanished (it can no longer report "finished").
+    // A wake-up whose tab was closed or reloaded can no longer report
+    // "finished": ask the tab whether it is still waking.
     if (runtime.wake.active) {
+      const s = runtime.wake.tabId !== undefined ? await sendToTab(runtime.wake.tabId, { type: 'status:query' }) : undefined;
+      // Generous upper bound: every attempt may wait for an incoming call to
+      // end (90 s) plus search/open/button timeouts on top of ring and gap.
       const e = settings.escalation;
-      const maxMs = (e.attempts * (e.ringSeconds + e.gapSeconds + 30) + 120) * 1000;
-      if (now() - (runtime.wake.startedAt || 0) > maxMs) {
-        await saveRuntime((r) => ({ ...r, wake: { active: false, lastOutcome: 'timed-out' } }));
-        await log({ type: 'wake', detail: 'finished: timed-out' });
-        await updateBadge();
+      const maxMs = (e.attempts * (e.ringSeconds + e.gapSeconds + 150) + 300) * 1000;
+      const overdue = now() - (runtime.wake.startedAt || 0) > maxMs;
+      let outcome = '';
+      if (!s || s.waking === false) outcome = 'tab-lost';
+      else if (overdue) {
+        // Still running far longer than possible: stop it rather than let
+        // it call forever while the popup no longer offers Stop.
+        await sendToTab(runtime.wake.tabId, { type: 'wake:stop' });
+        outcome = 'timed-out';
       }
-    }
-    // The wake tab was reloaded mid wake-up: it reports waking: false.
-    const fresh = (await load()).runtime;
-    if (fresh.wake.active && fresh.wake.tabId !== undefined) {
-      const s = await sendToTab(fresh.wake.tabId, { type: 'status:query' });
-      if (!s || s.waking === false) {
-        await saveRuntime((r) => ({ ...r, wake: { active: false, lastOutcome: 'tab-lost' } }));
-        await log({ type: 'wake', detail: 'finished: tab-lost' });
+      if (outcome) {
+        await saveRuntime((r) => ({ ...r, wake: { active: false, lastOutcome: outcome } }));
+        await log({ type: 'wake', detail: 'finished: ' + outcome });
         await updateBadge();
       }
     }

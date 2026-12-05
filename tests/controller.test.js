@@ -171,6 +171,23 @@ describe('health watchdog', () => {
     await env.c.checkHealth();
     expect(env.chrome._store().runtime.wake).toMatchObject({ active: false, lastOutcome: 'timed-out' });
   });
+  it('keeps a long wake-up that the tab still reports as running, and stops a runaway one', async () => {
+    const env = setup({ responder: (_id, msg) => (msg.type === 'wake:start' ? { started: true } : { state: 'chats', hasChatList: true, waking: true }) });
+    await env.c.handleMessage({ type: 'ui:testWake' }, UI_SENDER);
+    env.advance(6 * 60_000); // e.g. attempts that waited for an incoming call to end
+    await env.c.checkHealth();
+    expect(env.chrome._store().runtime.wake.active).toBe(true);
+    expect(env.sent.some((s) => s.msg.type === 'wake:stop')).toBe(false);
+    env.advance(60 * 60_000);
+    await env.c.checkHealth();
+    expect(env.chrome._store().runtime.wake).toMatchObject({ active: false, lastOutcome: 'timed-out' });
+    expect(env.sent.some((s) => s.tabId === 7 && s.msg.type === 'wake:stop')).toBe(true);
+  });
+  it('a badge failure does not fail a wake-up that started', async () => {
+    const env = setup();
+    env.chrome.action.setBadgeText.mockRejectedValue(new Error('badge unavailable'));
+    expect(await env.c.handleMessage({ type: 'ui:testWake' }, UI_SENDER)).toEqual({ ok: true });
+  });
   it('retries notifications with basic options (Firefox)', async () => {
     const env = setup({ tabs: [] });
     env.chrome.notifications.create.mockRejectedValueOnce(new Error('unsupported property'));
