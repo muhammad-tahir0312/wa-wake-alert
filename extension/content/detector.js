@@ -83,13 +83,15 @@
     parsed.sort((a, b) => a.offset - b.offset);
     // Position in the WHOLE list, not among the rendered rows: when the
     // virtual list is scrolled, the first rendered row may be row 100.
-    // Estimate the row height as the smallest gap between offsets.
-    let unit = Infinity;
+    // Estimate the row height as the median gap between offsets (robust to
+    // one row sitting off the grid, e.g. mid-animation).
+    const gaps = [];
     for (let i = 1; i < parsed.length; i++) {
       const gap = parsed[i].offset - parsed[i - 1].offset;
-      if (gap > 0 && gap < unit) unit = gap;
+      if (gap > 0) gaps.push(gap);
     }
-    if (!Number.isFinite(unit)) unit = 72;
+    gaps.sort((a, b) => a - b);
+    const unit = gaps.length ? gaps[Math.floor(gaps.length / 2)] : 72;
     return parsed.map((r) => ({
       name: r.name,
       unread: r.unread,

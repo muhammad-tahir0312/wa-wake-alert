@@ -122,6 +122,11 @@ describe('tracker', () => {
     make('Old Unread Far Down', 10000);
     expect(t.update(detector.readRows())).toEqual([]);
   });
+  it('keeps top positions when one row is off the grid (mid-animation)', () => {
+    document.querySelector('[data-fixture="ops"]').style.transform = 'translateY(70px)';
+    document.querySelector('[data-fixture="bob"]').style.transform = 'translateY(150px)';
+    expect(detector.readRows().map((r) => r.position)).toEqual([0, 1, 2, 3, 4]);
+  });
   it('does not fire for never-seen unread rows revealed by scrolling down', () => {
     const t = detector.createTracker();
     t.update(detector.readRows());
