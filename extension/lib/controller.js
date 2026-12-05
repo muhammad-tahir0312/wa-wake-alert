@@ -137,6 +137,16 @@ export function createController(api, opts = {}) {
     }
   }
 
+  async function showTab(tabId) {
+    try {
+      const t = await api.tabs.update(tabId, { active: true });
+      const windowId = t && t.windowId;
+      if (api.windows && windowId !== undefined) await api.windows.update(windowId, { focused: true });
+    } catch {
+      // Best effort only.
+    }
+  }
+
   async function pickTab(preferredId) {
     const tabs = await whatsappTabs();
     if (preferredId !== undefined && tabs.some((t) => t.id === preferredId)) return preferredId;
@@ -170,6 +180,10 @@ export function createController(api, opts = {}) {
       ringMs: settings.escalation.ringSeconds * 1000,
       soundSeconds: settings.alerts.sound ? settings.alerts.soundSeconds : 0,
     };
+    // Bring WhatsApp to the front first. Browsers pause rendering and keyboard
+    // focus in background tabs, so typing a message there fails
+    // (owner report: calls worked, the message failed with no-send-button).
+    await showTab(tab);
     const res = await sendToTab(tab, { type: 'wake:start', config });
     if (!res || !res.started) {
       const why = res ? 'already-running' : 'tab-not-responding';

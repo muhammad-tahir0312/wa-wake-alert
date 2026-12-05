@@ -70,10 +70,38 @@
     } catch {
       ok = false;
     }
-    if (!ok) {
+    if (!text) {
+      if (!ok || (el.textContent || '') !== '') {
+        el.textContent = '';
+        el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'deleteContentBackward' }));
+      }
+      return;
+    }
+    if (ok && hasText(el, text)) return;
+    // execCommand can report success without the editor (Lexical) noticing,
+    // e.g. in a background tab. Fall back to what the editor listens to: a
+    // paste with the text, then a beforeinput insertText.
+    if (text && !hasText(el, text)) {
+      try {
+        const dt = new DataTransfer();
+        dt.setData('text/plain', text);
+        el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+      } catch {
+        // ClipboardEvent/DataTransfer unavailable in this engine.
+      }
+    }
+    if (text && !hasText(el, text)) {
+      el.dispatchEvent(new InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType: 'insertText', data: text }));
+    }
+    if (!hasText(el, text)) {
       el.textContent = text;
       el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }));
     }
+  }
+
+  function hasText(el, text) {
+    const norm = (s) => String(s).replace(/\s+/g, ' ').trim();
+    return norm(el.textContent || '').includes(norm(text));
   }
 
   function openChatName() {
@@ -174,9 +202,19 @@
     assertTargetOpen(name, signal);
     const composer = await NS.waitFor(() => q('composer'), TIMEOUTS.button, 'message box').catch(() => null);
     if (!composer) throw new ActionError('no-composer', 'Message box not found');
+    // Clearing the search box moves focus there; give the editor focus back.
+    composer.focus();
+    await NS.sleep(150);
     setText(composer, text);
-    const send = await NS.waitFor(() => q('sendButton'), TIMEOUTS.button, 'send button').catch(() => null);
-    if (!send) throw new ActionError('no-send-button', 'Send button not found');
+    let send = await NS.waitFor(() => q('sendButton'), TIMEOUTS.button, 'send button').catch(() => null);
+    if (!send) {
+      // One retry: re-focus and type again (the editor may have mounted late).
+      composer.focus();
+      await NS.sleep(300);
+      setText(q('composer') || composer, text);
+      send = await NS.waitFor(() => q('sendButton'), TIMEOUTS.button, 'send button').catch(() => null);
+    }
+    if (!send) throw new ActionError('no-send-button', 'Send button not found (the message box did not accept the text)');
     assertTargetOpen(name, signal);
     click(send);
     return true;

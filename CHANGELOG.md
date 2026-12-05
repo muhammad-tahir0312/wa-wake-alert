@@ -34,6 +34,11 @@ same day.
   screenshot generator, and GitHub Actions CI.
 
 ### Fixed (found by testing on live WhatsApp Web)
+- "Both" placed the calls but never sent the message (`no-send-button`):
+  typing doesn't register in a background tab. WhatsApp is now brought to
+  the front when a wake-up starts, the message box is re-focused, and
+  typing is checked, with paste and `beforeinput` fallbacks and one
+  retry.
 - Calls from watched contacts didn't trigger: WhatsApp doesn't always raise
   the unread count for a missed call. A new "Missed voice/video call"
   preview now triggers by itself (clock-time rows only, so the midnight

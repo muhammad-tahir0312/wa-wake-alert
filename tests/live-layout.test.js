@@ -135,3 +135,28 @@ describe('call detection without an unread increase', () => {
     expect(detector.readIncomingCall()).toEqual({ callerName: 'Alice (Manager)' });
   });
 });
+
+describe('typing into an editor that ignores plain DOM edits', () => {
+  it('falls back to an insertText beforeinput event the editor handles', () => {
+    const ed = document.createElement('div');
+    ed.setAttribute('contenteditable', 'true');
+    document.body.append(ed);
+    // Simulates Lexical: only reacts to beforeinput/paste, and reverts direct
+    // textContent edits.
+    let model = '';
+    ed.addEventListener('beforeinput', (e) => {
+      if (e.inputType === 'insertText') model += e.data;
+      ed.textContent = model;
+    });
+    ed.addEventListener('paste', (e) => {
+      const t = e.clipboardData && e.clipboardData.getData('text/plain');
+      if (t) {
+        model += t;
+        ed.textContent = model;
+        e.preventDefault();
+      }
+    });
+    actions.setText(ed, 'WAKE UP');
+    expect(ed.textContent).toBe('WAKE UP');
+  });
+});

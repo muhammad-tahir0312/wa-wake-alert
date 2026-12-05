@@ -142,6 +142,25 @@ describe('controller', () => {
     expect(update.mock.calls.map((c) => c[0])).toEqual([7, 3]);
   });
 
+  it('brings the WhatsApp tab to the front before starting a wake-up', async () => {
+    const order = [];
+    env.chrome.tabs.update = vi.fn(async (id) => {
+      order.push('show:' + id);
+      return { id, windowId: 1 };
+    });
+    const realSend = env.chrome.tabs.sendMessage;
+    env.chrome.tabs.sendMessage = vi.fn(async (id, m) => {
+      if (m.type === 'wake:start') order.push('start:' + id);
+      return realSend ? realSend(id, m) : m.type === 'wake:start' ? { started: true } : { hasChatList: true };
+    });
+    await env.c.handleMessage({ type: 'ui:testWake' }, UI_SENDER);
+    const show = order.findIndex((x) => x.startsWith('show:'));
+    const start = order.findIndex((x) => x.startsWith('start:'));
+    expect(start).toBeGreaterThan(-1);
+    expect(show).toBeGreaterThan(-1);
+    expect(show).toBeLessThan(start);
+  });
+
   it('explains why collecting failed', async () => {
     env.chrome.tabs.query = async () => [];
     expect((await env.c.handleMessage({ type: 'ui:collectChats' }, UI_SENDER)).ok).toBe(false);
