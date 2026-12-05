@@ -65,6 +65,56 @@ describe('options page', () => {
     expect(el.value).toBe('20');
   });
 
+  it('adds and removes keywords as chips, rendered as text', async () => {
+    const input = document.getElementById('add-name');
+    input.value = 'Alice (Manager)';
+    document.getElementById('add-form').dispatchEvent(new Event('submit', { cancelable: true }));
+    await flush();
+    const kw = document.querySelector('#watched .chip-input input');
+    kw.value = '<i>urgent</i>';
+    kw.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await flush();
+    expect(chrome._store().settings.watched[0].keywords).toEqual(['<i>urgent</i>']);
+    expect(document.querySelector('#watched i')).toBeNull();
+    expect(document.querySelector('#watched .chip-text').textContent).toBe('<i>urgent</i>');
+    document.querySelector('#watched .chip button').click();
+    await flush();
+    expect(chrome._store().settings.watched[0].keywords).toEqual([]);
+  });
+
+  it('refuses a duplicate chat with an inline error', async () => {
+    const input = document.getElementById('add-name');
+    for (const name of ['Alice (Manager)', 'alice (manager)']) {
+      input.value = name;
+      document.getElementById('add-form').dispatchEvent(new Event('submit', { cancelable: true }));
+      await flush();
+    }
+    expect(chrome._store().settings.watched).toHaveLength(1);
+    expect(document.getElementById('add-error').hidden).toBe(false);
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+  });
+
+  it('saves the action from the segmented control and shows the message field only when needed', async () => {
+    expect(document.getElementById('message-field').hidden).toBe(true);
+    const both = document.getElementById('action-both');
+    both.checked = true;
+    both.dispatchEvent(new Event('change'));
+    await flush();
+    expect(chrome._store().settings.target.action).toBe('both');
+    expect(document.getElementById('message-field').hidden).toBe(false);
+  });
+
+  it('says when a number was adjusted to the allowed range', async () => {
+    const el = document.getElementById('esc-ring');
+    el.value = '5';
+    el.dispatchEvent(new Event('input'));
+    expect(el.getAttribute('aria-invalid')).toBe('true');
+    el.dispatchEvent(new Event('change'));
+    await flush();
+    expect(chrome._store().settings.escalation.ringSeconds).toBe(10);
+    expect(document.getElementById('esc-ring-msg').textContent).toMatch(/Adjusted to 10, the minimum/);
+  });
+
   it('imports settings without arming', async () => {
     document.getElementById('json').value = JSON.stringify({ armed: true, target: { name: 'My 2nd phone' } });
     document.getElementById('import-text').click();
@@ -90,7 +140,10 @@ describe('popup', () => {
 
   it('shows status and arms via the switch', async () => {
     expect(document.getElementById('health').textContent).toMatch(/not open/);
-    expect(document.getElementById('summary').textContent).toMatch(/Watching 1 chat\. Wake target: My 2nd phone/);
+    expect(document.getElementById('sum-watched').textContent).toBe('1 chat');
+    expect(document.getElementById('sum-target').textContent).toBe('My 2nd phone');
+    expect(document.getElementById('sum-action').textContent).toBe('Call');
+    expect(document.getElementById('setup-card').hidden).toBe(true);
     const sw = document.getElementById('armed');
     sw.checked = true;
     sw.dispatchEvent(new Event('change'));
@@ -100,6 +153,7 @@ describe('popup', () => {
   });
 
   it('needs a second click before a test wake-up', async () => {
+    expect(document.getElementById('test-label').textContent).toBe('Test wake-up');
     const btn = document.getElementById('test');
     btn.click();
     await flush();
@@ -108,5 +162,26 @@ describe('popup', () => {
     btn.click();
     await flush();
     expect(document.getElementById('toast').textContent).toMatch(/not open/);
+  });
+});
+
+describe('popup first run', () => {
+  beforeEach(async () => {
+    vi.resetModules();
+    const chrome = createChromeMock({ tabs: [] });
+    wire(chrome);
+    vi.stubGlobal('chrome', chrome);
+    loadPage('popup/popup.html');
+    await import('../extension/popup/popup.js');
+    await flush();
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('guides the user through setup and disables the test', () => {
+    expect(document.getElementById('setup-card').hidden).toBe(false);
+    expect(document.getElementById('summary-card').hidden).toBe(true);
+    expect(document.getElementById('step-watch').classList.contains('is-done')).toBe(false);
+    expect(document.getElementById('test').disabled).toBe(true);
+    expect(document.getElementById('armed-label').textContent).toBe('Disarmed');
   });
 });

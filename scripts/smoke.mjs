@@ -151,7 +151,8 @@ try {
   await opts.waitForFunction(() => document.querySelector('#watched .name')?.textContent === 'Alice (Manager)');
   await opts.type('#target-name', 'My 2nd phone');
   await opts.$eval('#target-name', (el) => el.dispatchEvent(new Event('change', { bubbles: true })));
-  await opts.select('#target-action', 'both');
+  await opts.click('label[for="action-both"]');
+  await opts.waitForFunction(() => document.getElementById('message-field').hidden === false);
   await opts.$eval('#esc-attempts', (el) => {
     el.value = '99';
     el.dispatchEvent(new Event('change', { bubbles: true }));
@@ -164,7 +165,7 @@ try {
   const persisted = await opts.evaluate(() => ({
     watched: Array.from(document.querySelectorAll('#watched .name'), (e) => e.textContent),
     target: document.getElementById('target-name').value,
-    action: document.getElementById('target-action').value,
+    action: document.querySelector('input[name="target-action"]:checked')?.value,
     problems: Array.from(document.querySelectorAll('#problems li'), (e) => e.textContent),
   }));
   check(JSON.stringify(persisted.watched) === '["Alice (Manager)"]', 'watched chat persists after reload');
@@ -182,7 +183,7 @@ try {
     names: Array.from(document.querySelectorAll('#watched .name'), (e) => e.textContent),
     imgs: document.querySelectorAll('#watched img').length,
     armed: document.getElementById('armed').checked,
-    action: document.getElementById('target-action').value,
+    action: document.querySelector('input[name="target-action"]:checked')?.value,
   }));
   check(imported.imgs === 0 && imported.names[1] === '<img src=x onerror=alert(1)>', 'imported names are rendered as text');
   check(imported.armed === false && imported.action === 'call', 'import does not arm and rejects an invalid action');
@@ -200,13 +201,15 @@ try {
   watchPage(popup, 'popup');
   await popup.evaluateOnNewDocument(cspHook);
   await popup.goto(`chrome-extension://${extId}/popup/popup.html`);
-  await popup.waitForFunction(() => document.getElementById('summary').textContent.length > 0);
+  await popup.waitForFunction(() => document.getElementById('sum-target').textContent === 'My 2nd phone');
   const p1 = await popup.evaluate(() => ({
-    summary: document.getElementById('summary').textContent,
+    watched: document.getElementById('sum-watched').textContent,
+    target: document.getElementById('sum-target').textContent,
+    setupHidden: document.getElementById('setup-card').hidden,
     wakeCardDisplay: getComputedStyle(document.getElementById('wake-card')).display,
     health: document.getElementById('health').textContent,
   }));
-  check(p1.summary.includes('Watching 1 chat') && p1.summary.includes('My 2nd phone'), 'popup summary shows the configuration');
+  check(p1.watched === '1 chat' && p1.target === 'My 2nd phone' && p1.setupHidden, 'popup summary shows the configuration');
   check(p1.wakeCardDisplay === 'none', 'popup Stop card is hidden when idle');
   check(p1.health === 'WhatsApp Web tab is not open', `popup reports no WhatsApp tab (got "${p1.health}")`);
 

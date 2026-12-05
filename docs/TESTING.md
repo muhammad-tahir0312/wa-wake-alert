@@ -30,14 +30,14 @@ extension matches chats by the **name shown in WhatsApp Web's chat list**.
    call from WhatsApp Web, click **Allow** in the browser's permission prompt
    (or set Microphone to Allow in the site settings left of the address
    bar), then hang up.
-4. Go to **Settings > Diagnostics > Selector check**. At least `chatList`,
+4. Go to **Settings > Diagnostics > Selector check** and click **Run check**. At least `chatList`,
    `chatRow`, `rowTitle` and `searchBox` should be **found**. If they aren't,
    the selectors need updating (README > Updating selectors).
 
 ## 1. Configure
 
 1. Under **Watched chats**, start typing B's name. It should be suggested.
-   Add it, and leave **Messages** and **Calls** ticked.
+   Add it, and leave its **Messages** and **Calls** switches on.
 2. Under **Wake target**, enter C's name exactly as shown. Set the action to
    **Voice call**.
 3. Set **Call attempts = 2**, **Gap = 20 s** and **Ring time = 15 s** so the
@@ -123,7 +123,7 @@ With the extension armed and **Health watchdog** on:
 
 ## 10. Message action
 
-1. Set the action to **Message, then voice call**, with message text
+1. Set the action to **Both** (message, then voice call), with message text
    `WAKE UP ({contact})`.
 2. Use **Test wake-up**. Expected: C receives "WAKE UP (a test)", then gets
    called.
