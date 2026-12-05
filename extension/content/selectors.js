@@ -66,7 +66,10 @@
     incomingCallerName: ['[data-testid="call-caller-name"]', 'span[title]', 'h1', 'span[dir="auto"]'],
 
     // --- Acting ----------------------------------------------------------
+    // Verified live (Dec 2026): an <input data-tab="3"> whose aria-label
+    // ("Search or start a new chat") becomes EMPTY once text is typed.
     searchBox: [
+      '#side input[data-tab="3"]',
       'div[contenteditable="true"][aria-label*="Search" i]',
       'input[aria-label*="Search" i]',
       'div[contenteditable="true"][data-tab="3"]',
@@ -74,6 +77,7 @@
       '#side input[type="text"]',
     ],
     searchClear: [
+      '#side button[aria-label="End icon button"]',
       'button[aria-label="Cancel search"]',
       '[data-icon="x-alt"]',
       '[data-icon="search-cancel"]',

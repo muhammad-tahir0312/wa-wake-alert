@@ -28,9 +28,16 @@
     el.dispatchEvent(new Ev(type, { bubbles: true, cancelable: true, button: 0 }));
   }
 
-  /** Click like a user does: WhatsApp listens to pointer/mouse down on some elements. */
+  /**
+   * Click like a user does: WhatsApp listens to pointer/mouse down on some
+   * elements. Events bubble UP only, so the click must land on (or inside)
+   * the element carrying the handler. Verified live (Dec 2026): a click
+   * dispatched on a chat row's outer [role="row"] does nothing, while the
+   * same click on the chat name inside it opens the chat. So never escalate
+   * to the row; only escalate to real buttons/menu items.
+   */
   function click(el) {
-    const target = (el.closest && el.closest('button, [role="button"], [role="menuitem"], [role="listitem"], [role="row"]')) || el;
+    const target = (el.closest && el.closest('button, [role="button"], [role="menuitem"]')) || el;
     const Pointer = typeof PointerEvent === 'function' ? PointerEvent : MouseEvent;
     fire(target, 'pointerdown', Pointer);
     fire(target, 'mousedown');
@@ -130,7 +137,11 @@
     // WhatsApp re-renders the search box now and then: wait briefly for it.
     const box = q('searchBox') || (await NS.waitFor(() => q('searchBox'), TIMEOUTS.button, 'search box').catch(() => null));
     if (!box) throw new ActionError('no-search-box', 'Search box not found (selectors may be outdated)');
-    setText(box, searchQuery(name));
+    // Focusing can make WhatsApp swap in a new input element: re-query after.
+    box.focus();
+    await NS.sleep(50);
+    const liveBox = q('searchBox') || box;
+    setText(liveBox, searchQuery(name));
     try {
       await NS.waitFor(() => exactRows(name).length > 0, TIMEOUTS.search, 'search result');
     } catch {
