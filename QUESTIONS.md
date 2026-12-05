@@ -67,6 +67,26 @@ like.
    another device?** Currently an incoming call triggers as soon as the
    ringing overlay appears (if "calls" is ticked for that chat).
 
+## Answered by a live check (Dec 2026)
+
+A read-only check of the selectors against a real, logged-in WhatsApp Web
+tab (it counted matches only and clicked nothing) answered part of questions
+1 and 3:
+
+- **Browser calling works**: a manual voice call from WhatsApp Web in Chrome
+  on Linux went through once microphone access was allowed.
+- **These match on the live site**: chat list, chat rows, row names, row time,
+  search box, open-chat header, the header's "Voice call" button, and the
+  message composer.
+- **Fixed after the check**:
+  - the header's first `span[title]` is the "last seen ..." line, not the
+    name;
+  - emoji in names are `<img alt>`, and the row's `title` drops U+FE0F;
+  - icons are `<svg><title>` elements, not `data-icon` attributes.
+- **Still unverified**: unread badge, missed-call icon, incoming call,
+  in-call timer and end-call button. None of these were on screen during the
+  check, and verifying them needs a real call.
+
 ## Questions from the independent review
 
 8. **Should disarming also stop a wake-up that is already running?** Today

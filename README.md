@@ -104,10 +104,14 @@ See [docs/SAFARI.md](docs/SAFARI.md). It needs a Mac with Xcode.
    - add the chats to watch, for example "Alice (Manager)";
    - set the **wake target**, for example "My 2nd phone", and the action;
    - adjust the escalation, cooldown, active hours and alerts if you want.
-3. Use **Test wake-up** (click twice) to check that the target really gets
+3. **Allow the microphone for web.whatsapp.com** before you rely on it:
+   place one manual call from WhatsApp Web and click **Allow** in the
+   browser's prompt. Without that, calls at night stall on a permission
+   prompt nobody is awake to click.
+4. Use **Test wake-up** (click twice) to check that the target really gets
    called.
-4. Switch **Armed** on. The badge shows `ON`.
-5. When a wake-up runs, the badge shows `WAKE`. Press **Stop** in the popup to
+5. Switch **Armed** on. The badge shows `ON`.
+6. When a wake-up runs, the badge shows `WAKE`. Press **Stop** in the popup to
    end it.
 
 See [docs/TESTING.md](docs/TESTING.md) for a safe step-by-step test plan.

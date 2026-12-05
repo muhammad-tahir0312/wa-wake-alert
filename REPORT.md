@@ -1,3 +1,44 @@
+# WA Wake Alert: status (read this first)
+
+## Status
+
+| Area | Result |
+|---|---|
+| Required features (any number of watched chats with message/call triggers, a wake target with call/message/both, escalation, arm/disarm) | Done |
+| Extras (active hours, cooldown, keywords, watchdog, siren + notification, event log, test wake-up, export/import, selector check) | Done |
+| Unit and DOM tests (jsdom, synthetic fixtures) | 119/119 pass |
+| ESLint 10 (flat config) | 0 problems |
+| `npm audit` | 0 vulnerabilities, no deprecated packages, all devDependencies on latest |
+| GitHub Actions CI (lint, validate, test) | Green on every push |
+| Real-browser smoke test (`npm run smoke`, headless, throwaway profile, no websites) | 23/23 pass on Chromium 157 **and Brave** (Chromium 158) |
+| Live WhatsApp Web check: chat list, rows, names, search box, header, Voice call button, composer | Selectors match. Read-only check, nothing clicked |
+| Live check: unread badge, missed-call icon, incoming call, in-call timer, end-call | Not verified; needs real activity or a real call |
+| Firefox | Zip built by `npm run package`; not run in Firefox |
+| Safari | Code is compatible; the Xcode wrapper needs a Mac (`docs/SAFARI.md`) |
+
+## How to test
+
+1. In Chrome or Brave, open `chrome://extensions` (Brave: `brave://extensions`),
+   turn on Developer mode, click **Load unpacked** and choose the `extension/`
+   folder.
+2. Follow [docs/TESTING.md](docs/TESTING.md). Allow the microphone first, then
+   run the Selector check and a Test wake-up, while you're awake and using
+   your own accounts.
+
+## Blockers and what you need to do
+
+1. **Safari**: run the steps in `docs/SAFARI.md` on a Mac with Xcode.
+2. **The call-related selectors** (answered, end call, incoming call, missed
+   call) haven't been seen live. Run TESTING.md steps 2 to 6 once. If the
+   Selector check or the log shows `no-end-button` or similar, update
+   `extension/content/selectors.js` (README > Updating selectors).
+3. **Background-tab timer throttling** can stretch ring and gap times. Keep
+   the WhatsApp tab in its own window or pinned, and the laptop awake and
+   plugged in.
+4. **Answer the open decisions** in [QUESTIONS.md](QUESTIONS.md).
+
+---
+
 # Build report: WA Wake Alert 0.1.0
 
 ## What was built

@@ -24,7 +24,13 @@ extension matches chats by the **name shown in WhatsApp Web's chat list**.
    and click once inside the tab.
 2. Open the extension popup. It should say "WhatsApp Web logged in" (after a
    few seconds), and the badge should show `OFF`.
-3. Go to **Settings > Diagnostics > Selector check**. At least `chatList`,
+3. **Allow the microphone once.** WhatsApp Web won't place a call until the
+   browser grants it microphone access, and nobody will be awake to click
+   "Allow" at night. While you're at the computer, place one manual voice
+   call from WhatsApp Web, click **Allow** in the browser's permission prompt
+   (or set Microphone to Allow in the site settings left of the address
+   bar), then hang up.
+4. Go to **Settings > Diagnostics > Selector check**. At least `chatList`,
    `chatRow`, `rowTitle` and `searchBox` should be **found**. If they aren't,
    the selectors need updating (README > Updating selectors).
 
