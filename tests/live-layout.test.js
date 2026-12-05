@@ -44,3 +44,21 @@ describe('live header layout', () => {
     expect(alice.missedCall).toBe(true);
   });
 });
+
+describe('live search behaviour', () => {
+  beforeEach(() => mount('chat-list.html'));
+  it('searches by the text part of an emoji name', () => {
+    expect(actions.searchQuery('Night owl ❤️')).toBe('Night owl');
+    expect(actions.searchQuery('❤️')).toBe('❤️');
+    expect(actions.searchQuery('Alice (Manager)')).toBe('Alice (Manager)');
+  });
+  it('ignores "Messages" search hits that show the target as sender', () => {
+    const hit = document.querySelector('[data-fixture="target"]').cloneNode(true);
+    hit.removeAttribute('data-fixture');
+    hit.firstElementChild.setAttribute('data-testid', 'chatlist-message-ABC123');
+    document.querySelector('[role="grid"]').appendChild(hit);
+    expect(actions.isMessageResult(hit)).toBe(true);
+    expect(actions.isMessageResult(document.querySelector('[data-fixture="target"]'))).toBe(false);
+    expect(detector.readRows().filter((r) => r.name === 'My 2nd phone')).toHaveLength(1);
+  });
+});

@@ -71,6 +71,8 @@
     const rows = qa('chatRow', list);
     const parsed = [];
     rows.forEach((row, domIndex) => {
+      // "Messages" search hits are not chats (their title is the sender).
+      if (q('messageResultMarker', row) || (row.matches && row.matches('[data-testid^="chatlist-message-"]'))) return;
       const titleEl = q('rowTitle', row);
       const name = titleEl ? (titleEl.getAttribute('title') || NS.elementName(titleEl)).trim() : '';
       if (!name) return;

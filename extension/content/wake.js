@@ -8,6 +8,17 @@
 (function () {
   const NS = (globalThis.WAWA = globalThis.WAWA || {});
 
+  /**
+   * Log text for a failed action: the ActionError code, or for an unexpected
+   * exception its type and message (no page content), so failures in the
+   * log are diagnosable instead of a bare "message-failed".
+   */
+  function errorDetail(e, fallback) {
+    if (e && e.code) return e.code;
+    if (e && e.message) return (fallback + ': ' + (e.name || 'Error') + ': ' + e.message).slice(0, 80);
+    return fallback;
+  }
+
   function createRunner(deps) {
     const actions = deps.actions || NS.actions;
     const detector = deps.detector || NS.detector;
@@ -75,7 +86,7 @@
             report({ phase: 'message-sent' });
             if (!stale()) dispatch({ type: 'MESSAGE_DONE', ok: true });
           } catch (e) {
-            report({ phase: 'error', detail: e.code || 'message-failed' });
+            report({ phase: 'error', detail: errorDetail(e, 'message-failed') });
             if (!stale()) dispatch({ type: 'MESSAGE_DONE', ok: false });
           } finally {
             busy = false;
@@ -91,7 +102,7 @@
             if (!stale()) dispatch({ type: 'CALL_PLACED' });
             else if (state.outcome === 'stopped') actions.hangUp(); // Stop raced the click
           } catch (e) {
-            report({ phase: 'error', attempt: effect.attempt, detail: e.code || 'call-failed' });
+            report({ phase: 'error', attempt: effect.attempt, detail: errorDetail(e, 'call-failed') });
             if (!stale()) dispatch({ type: 'CALL_FAILED' });
           } finally {
             busy = false;

@@ -80,11 +80,34 @@
     return NS.sameName(openChatName(), name);
   }
 
+  /**
+   * Text to type in WhatsApp's search box. Its search doesn't match emoji
+   * (verified live: "Name ❤️" finds nothing, "Name" finds the chat), so type
+   * the name without pictographs. The exact full-name check still runs on
+   * the results, so this can't select a different chat.
+   */
+  function searchQuery(name) {
+    const q = String(name).replace(/\p{Extended_Pictographic}|\u200D|\uFE0E|\uFE0F/gu, '').replace(/\s+/g, ' ').trim();
+    return q || String(name);
+  }
+
+  function isMessageResult(row) {
+    const marker = NS.selectors.S.messageResultMarker || [];
+    return marker.some((sel) => {
+      try {
+        return row.matches(sel) || Boolean(row.querySelector(sel));
+      } catch {
+        return false;
+      }
+    });
+  }
+
   /** Exact-name rows currently shown in the chat list / search results. */
   function exactRows(name) {
     const list = q('chatList');
     if (!list) return [];
     return qa('chatRow', list).filter((row) => {
+      if (isMessageResult(row)) return false;
       const t = q('rowTitle', row);
       return t && NS.sameName(NS.elementName(t), name);
     });
@@ -104,9 +127,10 @@
   async function openChat(name) {
     if (!name) throw new ActionError('no-target', 'No wake target configured');
     if (isTargetOpen(name)) return;
-    const box = q('searchBox');
+    // WhatsApp re-renders the search box now and then: wait briefly for it.
+    const box = q('searchBox') || (await NS.waitFor(() => q('searchBox'), TIMEOUTS.button, 'search box').catch(() => null));
     if (!box) throw new ActionError('no-search-box', 'Search box not found (selectors may be outdated)');
-    setText(box, name);
+    setText(box, searchQuery(name));
     try {
       await NS.waitFor(() => exactRows(name).length > 0, TIMEOUTS.search, 'search result');
     } catch {
@@ -195,5 +219,5 @@
     return { ok: true };
   }
 
-  NS.actions = { ActionError, click, setText, openChat, sendMessage, placeVoiceCall, hangUp, isTargetOpen, openChatName, TIMEOUTS };
+  NS.actions = { searchQuery, isMessageResult, ActionError, click, setText, openChat, sendMessage, placeVoiceCall, hangUp, isTargetOpen, openChatName, TIMEOUTS };
 })();

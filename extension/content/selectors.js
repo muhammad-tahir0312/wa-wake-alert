@@ -79,7 +79,11 @@
       '[data-icon="search-cancel"]',
       'button[aria-label*="Clear" i]',
     ],
-    // Search results reuse chatRow / rowTitle.
+    // Search results reuse chatRow / rowTitle. Verified live (Dec 2026):
+    // the "Messages" section of search results also uses rows whose title
+    // is the sender's name; those rows contain this marker and must never
+    // be treated as chats.
+    messageResultMarker: ['[data-testid^="chatlist-message-"]'],
     openChatHeader: ['#main header', '[data-testid="conversation-header"]', 'div[role="main"] header'],
     // The chat name. Verified live (Dec 2026): the name is the first
     // span[dir="auto"] in the header and has NO title attribute; the first
