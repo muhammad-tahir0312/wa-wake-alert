@@ -14,11 +14,46 @@ generated from the same code. The code is written to be Safari-compatible,
 but Safari needs a Mac to wrap it in an app (see
 [docs/SAFARI.md](docs/SAFARI.md)).
 
-> **Status: version 0.1.0, never tried on the live WhatsApp Web site.** The
-> extension loads in Chromium (popup, options page and service worker are
-> checked headless by `npm run smoke`), and the WhatsApp logic is covered by
-> automated tests against synthetic HTML only. Run
-> [docs/TESTING.md](docs/TESTING.md) before you rely on it.
+> **Status: version 0.1.0, in use on live WhatsApp Web (Brave).** Chat
+> loading, matching and Test wake-up were checked against the real site and
+> fixed where it differed from the test fixtures. Detecting incoming and
+> answered calls hasn't been seen live yet. Run
+> [docs/TESTING.md](docs/TESTING.md) once before relying on it.
+
+## Screenshots
+
+All names are placeholders. Every page has a light and a dark theme that
+follows your system setting.
+
+### Popup
+
+| Armed and watching | Wake-up running | First run |
+|:---:|:---:|:---:|
+| <img src="docs/screenshots/popup-armed-light.png" alt="Popup: armed, WhatsApp Web logged in, watching 3 chats, recent activity" width="250"> | <img src="docs/screenshots/popup-waking-light.png" alt="Popup during a wake-up: attempt progress and a large Stop button" width="250"> | <img src="docs/screenshots/popup-first-run-light.png" alt="Popup on first run with a setup checklist" width="250"> |
+| **Dark theme** | **Confirm Test wake-up** | **WhatsApp tab not open** |
+| <img src="docs/screenshots/popup-armed-dark.png" alt="Popup in dark theme, armed" width="250"> | <img src="docs/screenshots/popup-confirm-test-light.png" alt="Popup asking to click again within 5 seconds to confirm the test wake-up" width="250"> | <img src="docs/screenshots/popup-no-tab-light.png" alt="Popup warning that the WhatsApp Web tab is not open, with a button to open it" width="250"> |
+
+### Settings page
+
+<img src="docs/screenshots/options-top-light.png" alt="Settings page: side navigation, status bar with arm switch, watched chats with Messages and Calls switches and keyword chips" width="820">
+
+<details>
+<summary>More settings screenshots (dark theme, full page, first run, narrow window)</summary>
+
+| Dark theme | First run |
+|:---:|:---:|
+| <img src="docs/screenshots/options-top-dark.png" alt="Settings page in dark theme" width="400"> | <img src="docs/screenshots/options-first-run-light.png" alt="Settings page on first run with empty states" width="400"> |
+
+| Full page (light) | Full page (dark) | Narrow window |
+|:---:|:---:|:---:|
+| <img src="docs/screenshots/options-light.png" alt="Full settings page in light theme: watched chats, wake target, escalation, active hours, alerts, event log, diagnostics, backup" width="270"> | <img src="docs/screenshots/options-dark.png" alt="Full settings page in dark theme" width="270"> | <img src="docs/screenshots/options-narrow-light.png" alt="Settings page in a narrow window with tabs instead of side navigation" width="200"> |
+
+Validation and feedback states: [options-states-light.png](docs/screenshots/options-states-light.png).
+
+</details>
+
+Regenerate them with `npm run screenshots` (headless Chromium, throwaway
+profile, no websites opened).
 
 ## Features
 
@@ -50,22 +85,6 @@ but Safari needs a Mac to wrap it in an app (see
 - **Export/import** settings as JSON.
 - **Selector check** (diagnostics): shows which WhatsApp Web selectors
   currently match in your tab, which helps after a WhatsApp update.
-
-## Screenshots
-
-The popup (armed, and while a wake-up is running) and the settings page, in
-light and dark themes. All names are placeholders.
-
-<p>
-  <img src="docs/screenshots/popup-armed-light.png" alt="Popup: armed, WhatsApp Web logged in, watching 3 chats, recent activity" width="300">
-  <img src="docs/screenshots/popup-waking-dark.png" alt="Popup in dark theme during a wake-up, with a large Stop button" width="300">
-</p>
-
-<img src="docs/screenshots/options-top-light.png" alt="Settings page with side navigation, watched chats, wake target, escalation, alerts and diagnostics" width="760">
-
-More in [docs/screenshots/](docs/screenshots/): first-run states, a missing
-WhatsApp tab, dark theme and a narrow window. Regenerate them with
-`npm run screenshots` (headless Chromium, throwaway profile, no websites).
 
 ## How it works
 
