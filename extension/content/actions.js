@@ -1,0 +1,180 @@
+/*
+ * DOM actions: open the wake-target chat, send a message, place and end a
+ * voice call.
+ *
+ * Safety rules enforced here:
+ *  - Only the configured wake target is ever opened, messaged or called.
+ *    The open chat's header is re-checked for an EXACT name match right
+ *    before every send/call click; ambiguous search results abort.
+ *  - Incoming calls are never answered or declined: hangUp() refuses to
+ *    click anything while an incoming-call UI is visible.
+ */
+'use strict';
+(function () {
+  const NS = (globalThis.WAWA = globalThis.WAWA || {});
+  const { q, qa } = NS.selectors;
+
+  const TIMEOUTS = { search: 6000, openChat: 6000, button: 4000, callUi: 8000 };
+
+  class ActionError extends Error {
+    constructor(code, message) {
+      super(message || code);
+      this.code = code;
+    }
+  }
+
+  function fire(el, type, Ctor) {
+    const Ev = Ctor || MouseEvent;
+    el.dispatchEvent(new Ev(type, { bubbles: true, cancelable: true, button: 0 }));
+  }
+
+  /** Click like a user does: WhatsApp listens to pointer/mouse down on some elements. */
+  function click(el) {
+    const target = (el.closest && el.closest('button, [role="button"], [role="menuitem"], [role="listitem"], [role="row"]')) || el;
+    const Pointer = typeof PointerEvent === 'function' ? PointerEvent : MouseEvent;
+    fire(target, 'pointerdown', Pointer);
+    fire(target, 'mousedown');
+    fire(target, 'pointerup', Pointer);
+    fire(target, 'mouseup');
+    if (typeof target.click === 'function') target.click();
+    else fire(target, 'click');
+  }
+
+  /** Replace the text of an <input> or contenteditable, the way typing would. */
+  function setText(el, text) {
+    el.focus();
+    if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
+      const proto = el instanceof HTMLInputElement ? HTMLInputElement.prototype : HTMLTextAreaElement.prototype;
+      const setter = Object.getOwnPropertyDescriptor(proto, 'value').set;
+      setter.call(el, text);
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      return;
+    }
+    // contenteditable (WhatsApp uses a Lexical editor): execCommand keeps
+    // the editor's internal state in sync. Fall back for engines without it.
+    let ok;
+    try {
+      document.execCommand('selectAll', false);
+      ok = text ? document.execCommand('insertText', false, text) : document.execCommand('delete', false);
+    } catch {
+      ok = false;
+    }
+    if (!ok) {
+      el.textContent = text;
+      el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }));
+    }
+  }
+
+  function openChatName() {
+    const header = q('openChatHeader');
+    if (!header) return '';
+    const t = q('openChatTitle', header);
+    return t ? (t.getAttribute('title') || t.textContent || '').trim() : '';
+  }
+
+  function isTargetOpen(name) {
+    return NS.sameName(openChatName(), name);
+  }
+
+  /** Exact-name rows currently shown in the chat list / search results. */
+  function exactRows(name) {
+    const list = q('chatList');
+    if (!list) return [];
+    return qa('chatRow', list).filter((row) => {
+      const t = q('rowTitle', row);
+      return t && NS.sameName(t.getAttribute('title') || t.textContent, name);
+    });
+  }
+
+  function clearSearch() {
+    const btn = q('searchClear');
+    if (btn) {
+      click(btn);
+      return;
+    }
+    const box = q('searchBox');
+    if (box) setText(box, '');
+  }
+
+  /** Open the target chat via the search box. Throws ActionError. */
+  async function openChat(name) {
+    if (!name) throw new ActionError('no-target', 'No wake target configured');
+    if (isTargetOpen(name)) return;
+    const box = q('searchBox');
+    if (!box) throw new ActionError('no-search-box', 'Search box not found (selectors may be outdated)');
+    setText(box, name);
+    try {
+      await NS.waitFor(() => exactRows(name).length > 0, TIMEOUTS.search, 'search result');
+    } catch {
+      clearSearch();
+      throw new ActionError('target-not-found', 'Target chat not found in search results');
+    }
+    // Let results settle, then insist on exactly one exact match.
+    await NS.sleep(300);
+    const rows = exactRows(name);
+    if (rows.length !== 1) {
+      clearSearch();
+      throw new ActionError('target-ambiguous', 'Several chats have the target name; refusing to guess');
+    }
+    click(q('rowTitle', rows[0]) || rows[0]);
+    try {
+      await NS.waitFor(() => isTargetOpen(name), TIMEOUTS.openChat, 'chat to open');
+    } finally {
+      clearSearch();
+    }
+  }
+
+  function assertTargetOpen(name) {
+    if (!isTargetOpen(name)) throw new ActionError('wrong-chat', 'Open chat is not the wake target; aborting');
+  }
+
+  /** Send `text` to the target chat. Resolves true or throws ActionError. */
+  async function sendMessage(name, text) {
+    await openChat(name);
+    assertTargetOpen(name);
+    const composer = await NS.waitFor(() => q('composer'), TIMEOUTS.button, 'message box').catch(() => null);
+    if (!composer) throw new ActionError('no-composer', 'Message box not found');
+    setText(composer, text);
+    const send = await NS.waitFor(() => q('sendButton'), TIMEOUTS.button, 'send button').catch(() => null);
+    if (!send) throw new ActionError('no-send-button', 'Send button not found');
+    assertTargetOpen(name);
+    click(send);
+    return true;
+  }
+
+  /**
+   * Start a voice call to the target. Resolves { localUi } where localUi is
+   * true if the call UI appeared in this tab (it may open in a separate
+   * window instead). Throws ActionError if the call button cannot be found.
+   */
+  async function placeVoiceCall(name) {
+    await openChat(name);
+    assertTargetOpen(name);
+    const header = q('openChatHeader');
+    let btn = q('voiceCallButton', header) || q('voiceCallButton');
+    if (!btn) {
+      const menu = q('callMenuButton', header) || q('callMenuButton');
+      if (!menu) throw new ActionError('no-call-button', 'Voice call button not found (calling may be unavailable in this browser)');
+      assertTargetOpen(name);
+      click(menu);
+      btn = await NS.waitFor(() => q('callMenuVoiceItem'), TIMEOUTS.button, 'voice call menu item').catch(() => null);
+      if (!btn) throw new ActionError('no-call-button', 'Voice call menu item not found');
+    }
+    assertTargetOpen(name);
+    click(btn);
+    const ui = await NS.waitFor(() => q('endCallButton'), TIMEOUTS.callUi, 'call UI').catch(() => null);
+    return { localUi: Boolean(ui) };
+  }
+
+  /** End OUR outgoing call. Never touches an incoming call. */
+  function hangUp() {
+    if (NS.detector.readIncomingCall()) return { ok: false, code: 'incoming-call-present' };
+    const incomingBox = q('incomingCall');
+    const btn = qa('endCallButton').find((b) => !(incomingBox && incomingBox.contains(b)));
+    if (!btn) return { ok: false, code: 'no-end-button' };
+    click(btn);
+    return { ok: true };
+  }
+
+  NS.actions = { ActionError, click, setText, openChat, sendMessage, placeVoiceCall, hangUp, isTargetOpen, openChatName, TIMEOUTS };
+})();
