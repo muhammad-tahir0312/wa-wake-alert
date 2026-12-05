@@ -82,6 +82,13 @@ describe('evaluate', () => {
     expect(evaluate(settings(), idle, { ...ev, chatName: 'My 2nd phone' }, NOW).reason).toBe('is-target');
     expect(evaluate(settings(), { ...idle, wakeActive: true }, ev, NOW).reason).toBe('already-waking');
     expect(evaluate(settings(), { lastTriggered: { 'alice (manager)': NOW - 60_000 }, wakeActive: false }, ev, NOW).reason).toBe('cooldown');
+    const call = { ...ev, kind: 'call' };
+    // the same call reported again within 2 minutes: still cooling down
+    expect(evaluate(settings(), { lastTriggered: { 'alice (manager)': NOW - 60_000 }, wakeActive: false }, call, NOW).reason).toBe('cooldown');
+    // a repeat call 5 minutes later gets past the cooldown
+    expect(evaluate(settings(), { lastTriggered: { 'alice (manager)': NOW - 5 * 60_000 }, wakeActive: false }, call, NOW).trigger).toBe(true);
+    // ...but never while a wake-up is already running
+    expect(evaluate(settings(), { lastTriggered: { 'alice (manager)': NOW - 5 * 60_000 }, wakeActive: true }, call, NOW).reason).toBe('already-waking');
     const night = settings({ schedule: { enabled: true, start: '23:00', end: '08:00' } });
     expect(evaluate(night, idle, ev, NOW).reason).toBe('outside-schedule');
     expect(evaluate(night, idle, ev, at(2).getTime()).trigger).toBe(true);

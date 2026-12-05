@@ -68,10 +68,21 @@ describe('controller', () => {
     expect(env.chrome._store().log.at(-1)).toMatchObject({ type: 'ignored', chat: 'Ops Group', detail: 'message: no-keyword' });
     await env.c.handleMessage({ type: 'wa:activity', chatName: 'Alice (Manager)', kind: 'call' }, WA_SENDER);
     await env.c.handleMessage({ type: 'wa:wakeProgress', phase: 'finished', detail: 'answered' }, WA_SENDER);
+    // The same call reported again right away is one event: not logged twice.
+    const logLen = env.chrome._store().log.length;
     const again = await env.c.handleMessage({ type: 'wa:activity', chatName: 'Alice (Manager)', kind: 'call' }, WA_SENDER);
-    expect(again.reason).toBe('cooldown');
+    expect(again.reason).toBe('duplicate');
+    expect(env.chrome._store().log.length).toBe(logLen);
+    // A message inside the cooldown is held back.
+    env.advance(3 * 60_000);
+    const msg = await env.c.handleMessage({ type: 'wa:activity', chatName: 'Alice (Manager)', kind: 'message', preview: 'hi' }, WA_SENDER);
+    expect(msg.reason).toBe('cooldown');
+    // A repeat CALL after the wake-up finished gets past the cooldown.
+    const repeat = await env.c.handleMessage({ type: 'wa:activity', chatName: 'Alice (Manager)', kind: 'call' }, WA_SENDER);
+    expect(repeat.trigger).toBe(true);
+    await env.c.handleMessage({ type: 'wa:wakeProgress', phase: 'finished', detail: 'answered' }, WA_SENDER);
     env.advance(11 * 60_000);
-    const later = await env.c.handleMessage({ type: 'wa:activity', chatName: 'Alice (Manager)', kind: 'call' }, WA_SENDER);
+    const later = await env.c.handleMessage({ type: 'wa:activity', chatName: 'Alice (Manager)', kind: 'message', preview: 'hi' }, WA_SENDER);
     expect(later.trigger).toBe(true);
   });
 

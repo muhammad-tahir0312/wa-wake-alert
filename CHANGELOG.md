@@ -34,6 +34,10 @@ same day.
   screenshot generator, and GitHub Actions CI.
 
 ### Fixed (found by testing on live WhatsApp Web)
+- A repeat call 6 minutes after a wake-up was ignored because of the
+  cooldown. Calls now get past the cooldown once the previous wake-up has
+  finished. One call reported three ways (ringing panel, missed-call row,
+  unread count) counts and logs once.
 - "Both" placed the calls but never sent the message (`no-send-button`):
   typing doesn't register in a background tab. WhatsApp is now brought to
   the front when a wake-up starts, the message box is re-focused, and

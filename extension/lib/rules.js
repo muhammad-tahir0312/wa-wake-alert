@@ -47,6 +47,9 @@ export function matchesKeywords(keywords, event) {
   return keywords.some((k) => text.includes(normalizeName(k)));
 }
 
+/** Calls closer together than this are the same call reported twice. */
+export const REPEAT_CALL_GAP_MS = 120_000;
+
 /**
  * @param {Record<string, number>} lastTriggered map normalised name -> epoch ms
  * @param {string} chatName
@@ -79,7 +82,13 @@ export function evaluate(settings, state, event, now) {
   if (!matchesKeywords(contact.keywords, event)) return { trigger: false, reason: 'no-keyword', contact };
   if (!isWithinSchedule(settings.schedule, new Date(now))) return { trigger: false, reason: 'outside-schedule', contact };
   if (isCoolingDown(state.lastTriggered, contact.name, settings.cooldownMinutes, now)) {
-    return { trigger: false, reason: 'cooldown', contact };
+    // A repeat CALL is a strong "I really need you" signal, so it gets past
+    // the cooldown, unless it's the same call reported again (one ring
+    // shows up as the ringing panel, the missed-call row and the unread
+    // count within a minute or so).
+    const last = state.lastTriggered?.[normalizeName(contact.name)];
+    const sameCall = typeof last === 'number' && now - last < REPEAT_CALL_GAP_MS;
+    if (event.kind !== 'call' || sameCall) return { trigger: false, reason: 'cooldown', contact };
   }
   if (state.wakeActive) return { trigger: false, reason: 'already-waking', contact };
   return { trigger: true, reason: 'match', contact };

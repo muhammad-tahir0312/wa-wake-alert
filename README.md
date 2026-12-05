@@ -91,7 +91,9 @@ profile, no websites opened).
   the WhatsApp tab (generated with Web Audio, no sound files).
 - **Active hours**, for example only between 23:00 and 08:00. The window can
   wrap past midnight.
-- **Cooldown**: the same chat won't trigger again within N minutes.
+- **Cooldown**: more messages from the same chat won't trigger again within
+  N minutes. A new call from them still does (a repeat call usually means
+  it's urgent). One call reported several ways counts once.
 - **Health watchdog**: once a minute while armed, it checks that the WhatsApp
   tab is open, logged in and responding. If not, you get a notification
   (repeated at most every 30 minutes) and the `!` badge.

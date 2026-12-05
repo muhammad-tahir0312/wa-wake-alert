@@ -10,6 +10,8 @@ export const WA_URL_PATTERN = 'https://web.whatsapp.com/*';
 export const WA_URL = 'https://web.whatsapp.com/';
 export const HEALTH_ALARM = 'wa-health';
 export const MAX_SEEN_CHATS = 1000;
+/** Reports of the same chat + kind closer than this are one event. */
+export const DUPLICATE_EVENT_MS = 90_000;
 const HEALTH_RENOTIFY_MS = 30 * 60_000;
 
 export function defaultRuntime() {
@@ -214,6 +216,8 @@ export function createController(api, opts = {}) {
     return { ok: true };
   }
 
+  const recentEvents = new Map();
+
   async function onActivity(msg, sender) {
     const event = {
       chatName: String(msg.chatName || '').slice(0, 200),
@@ -224,6 +228,13 @@ export function createController(api, opts = {}) {
     const { settings, runtime } = await load();
     // Privacy: only log activity of chats the user chose to watch.
     if (!findWatched(settings, event.chatName)) return { ok: true, trigger: false };
+    // One call is reported up to three times (ringing panel, missed-call row,
+    // unread count). Treat the same chat + kind within a short window as one
+    // event: evaluate it once, log it once.
+    const dupKey = normalizeName(event.chatName) + '|' + event.kind;
+    const seenAt = recentEvents.get(dupKey);
+    if (seenAt !== undefined && now() - seenAt < DUPLICATE_EVENT_MS) return { ok: true, trigger: false, reason: 'duplicate' };
+    recentEvents.set(dupKey, now());
     const result = evaluate(settings, { lastTriggered: runtime.lastTriggered, wakeActive: runtime.wake.active }, event, now());
     if (!result.trigger) {
       await log({ type: 'ignored', chat: event.chatName, detail: event.kind + ': ' + result.reason });
