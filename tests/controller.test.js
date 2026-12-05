@@ -133,6 +133,15 @@ describe('controller', () => {
     expect(env.chrome._store().seenChats).toEqual(expect.arrayContaining(['Zed Far Down']));
   });
 
+  it('shows the WhatsApp tab while collecting, then returns to the settings tab', async () => {
+    env.chrome.tabs.query = async () => [{ id: 7, windowId: 1, url: 'https://web.whatsapp.com/' }];
+    env.chrome.tabs.sendMessage = async () => ({ ok: true, names: ['A'] });
+    const update = vi.fn(async () => ({}));
+    env.chrome.tabs.update = update;
+    await env.c.handleMessage({ type: 'ui:collectChats' }, { ...UI_SENDER, tab: { id: 3, windowId: 1 } });
+    expect(update.mock.calls.map((c) => c[0])).toEqual([7, 3]);
+  });
+
   it('explains why collecting failed', async () => {
     env.chrome.tabs.query = async () => [];
     expect((await env.c.handleMessage({ type: 'ui:collectChats' }, UI_SENDER)).ok).toBe(false);

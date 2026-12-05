@@ -470,11 +470,14 @@ async function loadChats(auto) {
   const btn = $('load-chats');
   const status = $('load-chats-status');
   btn.disabled = true;
-  status.textContent = 'Reading your chat list in WhatsApp Web…';
+  status.textContent = 'Reading your chat list: WhatsApp comes to the front for a few seconds…';
   try {
     const res = await send('ui:collectChats');
     if (res && res.ok) {
-      status.textContent = `Found ${plural(res.count, 'chat')}.`;
+      status.textContent =
+        res.count < 25
+          ? `Found only ${plural(res.count, 'chat')}. If you have more, keep the WhatsApp tab open and visible, then click again.`
+          : `Found ${plural(res.count, 'chat')}.`;
       if (!auto) toast(`Loaded ${plural(res.count, 'chat')} from WhatsApp`);
     } else {
       status.textContent = (res && res.error) || 'Could not load chats.';

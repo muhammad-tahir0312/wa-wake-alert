@@ -118,6 +118,8 @@ export function createController(api, opts = {}) {
     }
   }
 
+  const sleepMs = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
   // ---- Tabs ---------------------------------------------------------------
   async function whatsappTabs() {
     try {
@@ -246,10 +248,34 @@ export function createController(api, opts = {}) {
   }
 
   /** Ask the WhatsApp tab to list every chat name (it scrolls the list once). */
-  async function collectChats() {
+  async function collectChats(sender) {
     const tabs = await whatsappTabs();
     if (!tabs.length) return { ok: false, error: 'WhatsApp Web tab is not open.' };
-    const res = await sendToTab(tabs[0].id, { type: 'chats:collect' });
+    const wa = tabs[0];
+    // WhatsApp only draws chat rows while its tab is visible (browsers pause
+    // rendering in background tabs), so show it for the few seconds the
+    // collection takes, then return to the page that asked.
+    const back = sender && sender.tab && sender.tab.id !== wa.id ? sender.tab : null;
+    try {
+      await api.tabs.update(wa.id, { active: true });
+      if (api.windows && wa.windowId !== undefined) await api.windows.update(wa.windowId, { focused: true });
+      await sleepMs(400);
+    } catch {
+      // Best effort: collection may still work if the tab is visible.
+    }
+    let res;
+    try {
+      res = await sendToTab(wa.id, { type: 'chats:collect' });
+    } finally {
+      if (back) {
+        try {
+          await api.tabs.update(back.id, { active: true });
+          if (api.windows && back.windowId !== undefined && back.windowId !== wa.windowId) await api.windows.update(back.windowId, { focused: true });
+        } catch {
+          // The settings tab may have been closed meanwhile.
+        }
+      }
+    }
     if (!res || !res.ok) {
       const why = res && res.error === 'waking' ? 'A wake-up is running; try again after it ends.'
         : res && res.error === 'not-ready' ? 'WhatsApp Web is not showing your chats yet (logged out or still loading).'
@@ -443,7 +469,7 @@ export function createController(api, opts = {}) {
         await serial(() => storage.set({ log: [] }));
         return { ok: true };
       case 'ui:collectChats':
-        return collectChats();
+        return collectChats(sender);
       case 'ui:clearSeen':
         await serial(() => storage.set({ seenChats: [] }));
         return { ok: true };

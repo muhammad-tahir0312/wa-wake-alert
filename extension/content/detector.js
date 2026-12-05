@@ -88,7 +88,7 @@
    * scroll position. Read-only apart from scrolling; opens nothing.
    * @returns {Promise<string[]>}
    */
-  async function collectChatNames({ stepDelayMs = 120, maxMs = 30000, max = 1000 } = {}) {
+  async function collectChatNames({ stepDelayMs = 150, maxMs = 60000, max = 1000 } = {}) {
     const list = q('chatList');
     if (!list) return [];
     const scroller = list.closest('#pane-side') || list;
